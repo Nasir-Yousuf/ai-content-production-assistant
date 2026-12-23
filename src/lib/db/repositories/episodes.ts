@@ -21,13 +21,17 @@ async function resolveDb(db?: Db): Promise<Db> {
 }
 
 export async function listEpisodes(
-  options?: { podcastId?: string },
+  options?: { podcastId?: string; ownerId?: string },
   db?: Db
 ): Promise<EpisodeDto[]> {
   const database = await resolveDb(db);
-  const filter = options?.podcastId
-    ? { podcastId: parseObjectId(options.podcastId, "podcastId") }
-    : {};
+  const filter: Record<string, unknown> = {};
+  if (options?.podcastId) {
+    filter.podcastId = parseObjectId(options.podcastId, "podcastId");
+  }
+  if (options?.ownerId) {
+    filter.ownerId = options.ownerId;
+  }
 
   const episodes = await database
     .collection<EpisodeDocument>(MONGODB_COLLECTIONS.episodes)
@@ -81,14 +85,15 @@ export async function listEpisodes(
 
 export async function getEpisodeById(
   id: string,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<EpisodeDto> {
   const database = await resolveDb(db);
   const objectId = parseObjectId(id, "episodeId");
 
   const doc = await database
     .collection<EpisodeDocument>(MONGODB_COLLECTIONS.episodes)
-    .findOne({ _id: objectId });
+    .findOne(ownerId ? { _id: objectId, ownerId } : { _id: objectId });
 
   if (!doc) {
     throw new DatabaseError({
@@ -120,14 +125,20 @@ export async function getEpisodeById(
 
 export async function createEpisode(
   input: CreateEpisodeInput,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<EpisodeDto> {
   const database = await resolveDb(db);
   const podcastObjectId = parseObjectId(input.podcastId, "podcastId");
 
   const podcast = await database
     .collection<PodcastDocument>(MONGODB_COLLECTIONS.podcasts)
-    .findOne({ _id: podcastObjectId }, { projection: { title: 1 } });
+    .findOne(
+      ownerId
+        ? { _id: podcastObjectId, ownerId }
+        : { _id: podcastObjectId },
+      { projection: { title: 1 } }
+    );
 
   if (!podcast) {
     throw new DatabaseError({
@@ -140,6 +151,7 @@ export async function createEpisode(
   const now = new Date();
   const doc: Omit<EpisodeDocument, "_id"> = {
     podcastId: podcastObjectId,
+    ...(ownerId ? { ownerId } : {}),
     title: input.title,
     ...(input.episodeNumber !== undefined
       ? { episodeNumber: input.episodeNumber }
@@ -172,7 +184,8 @@ export async function createEpisode(
 export async function updateEpisode(
   id: string,
   input: UpdateEpisodeInput,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<EpisodeDto> {
   const database = await resolveDb(db);
   const objectId = parseObjectId(id, "episodeId");
@@ -185,7 +198,12 @@ export async function updateEpisode(
     newPodcastObjectId = parseObjectId(input.podcastId, "podcastId");
     const targetPodcast = await database
       .collection<PodcastDocument>(MONGODB_COLLECTIONS.podcasts)
-      .findOne({ _id: newPodcastObjectId }, { projection: { _id: 1 } });
+      .findOne(
+        ownerId
+          ? { _id: newPodcastObjectId, ownerId }
+          : { _id: newPodcastObjectId },
+        { projection: { _id: 1 } }
+      );
     if (!targetPodcast) {
       throw new DatabaseError({
         code: "NOT_FOUND",
@@ -226,9 +244,11 @@ export async function updateEpisode(
 
   const updated = await database
     .collection<EpisodeDocument>(MONGODB_COLLECTIONS.episodes)
-    .findOneAndUpdate({ _id: objectId }, updateOps, {
-      returnDocument: "after",
-    });
+    .findOneAndUpdate(
+      ownerId ? { _id: objectId, ownerId } : { _id: objectId },
+      updateOps,
+      { returnDocument: "after" }
+    );
 
   if (!updated) {
     throw new DatabaseError({
@@ -262,12 +282,13 @@ export async function updateEpisode(
     ]);
   }
 
-  return getEpisodeById(updated._id.toHexString(), database);
+  return getEpisodeById(updated._id.toHexString(), database, ownerId);
 }
 
 export async function deleteEpisode(
   id: string,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<{
   deletedEpisodeId: string;
   deletedTranscripts: number;
@@ -276,11 +297,15 @@ export async function deleteEpisode(
 }> {
   const database = await resolveDb(db);
   const objectId = parseObjectId(id, "episodeId");
+  const filter = ownerId ? { _id: objectId, ownerId } : { _id: objectId };
+  const childFilter = ownerId
+    ? { episodeId: objectId, ownerId }
+    : { episodeId: objectId };
 
   const episodesCol = database.collection<EpisodeDocument>(
     MONGODB_COLLECTIONS.episodes
   );
-  const existing = await episodesCol.findOne({ _id: objectId });
+  const existing = await episodesCol.findOne(filter);
   if (!existing) {
     throw new DatabaseError({
       code: "NOT_FOUND",
@@ -292,16 +317,16 @@ export async function deleteEpisode(
   const [assetsResult, chunksResult, transcriptsResult] = await Promise.all([
     database
       .collection<GeneratedAssetDocument>(MONGODB_COLLECTIONS.generatedAssets)
-      .deleteMany({ episodeId: objectId }),
+      .deleteMany(childFilter),
     database
       .collection(MONGODB_COLLECTIONS.transcriptChunks)
-      .deleteMany({ episodeId: objectId }),
+      .deleteMany(childFilter),
     database
       .collection<TranscriptDocument>(MONGODB_COLLECTIONS.transcripts)
-      .deleteMany({ episodeId: objectId }),
+      .deleteMany(childFilter),
   ]);
 
-  await episodesCol.deleteOne({ _id: objectId });
+  await episodesCol.deleteOne(filter);
 
   return {
     deletedEpisodeId: id,

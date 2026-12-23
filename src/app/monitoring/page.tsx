@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ProtectedPageGate } from "@/components/layout/protected-page-gate";
 import { MonitoringView } from "@/features/monitoring/components/monitoring-view";
 
 export const metadata: Metadata = {
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function MonitoringPage() {
-  return <MonitoringView />;
+  return (
+    <ProtectedPageGate nextPath="/monitoring">
+      <MonitoringView />
+    </ProtectedPageGate>
+  );
 }

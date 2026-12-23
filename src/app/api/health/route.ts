@@ -11,7 +11,7 @@ export async function GET() {
 
   return NextResponse.json({
     status: "ok",
-    phase: 7,
+    phase: 8,
     services: {
       gemini: {
         configured: readiness.gemini.configured,
@@ -23,6 +23,9 @@ export async function GET() {
         configured: readiness.mongodb.configured,
         databaseName: readiness.mongodb.databaseName,
         vectorIndexName: readiness.mongodb.vectorIndexName,
+      },
+      auth: {
+        enabled: true,
       },
     },
   });

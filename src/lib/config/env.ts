@@ -23,6 +23,8 @@ const serverEnvSchema = z.object({
     .trim()
     .min(1)
     .default("transcript_vector_index"),
+  AUTH_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  ADMIN_EMAILS: z.string().trim().optional(),
   NEXT_PUBLIC_APP_URL: z
     .string()
     .trim()
@@ -51,6 +53,8 @@ export function getServerEnv(): ServerEnv {
     MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || undefined,
     MONGODB_VECTOR_INDEX_NAME:
       process.env.MONGODB_VECTOR_INDEX_NAME || undefined,
+    AUTH_SESSION_TTL_DAYS: process.env.AUTH_SESSION_TTL_DAYS || undefined,
+    ADMIN_EMAILS: process.env.ADMIN_EMAILS || undefined,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || undefined,
     NODE_ENV: process.env.NODE_ENV || undefined,
   };

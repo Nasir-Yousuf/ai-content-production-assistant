@@ -34,6 +34,29 @@ export function ensureDatabaseIndexes(db: Db): Promise<void> {
   }
 
   const initPromise = Promise.all([
+    db.collection(MONGODB_COLLECTIONS.users).createIndexes([
+      {
+        key: { email: 1 },
+        name: "users_email_unique",
+        unique: true,
+      },
+    ]),
+    db.collection(MONGODB_COLLECTIONS.sessions).createIndexes([
+      {
+        key: { tokenHash: 1 },
+        name: "sessions_token_hash_unique",
+        unique: true,
+      },
+      {
+        key: { expiresAt: 1 },
+        name: "sessions_expires_ttl",
+        expireAfterSeconds: 0,
+      },
+      {
+        key: { userId: 1 },
+        name: "sessions_user_id",
+      },
+    ]),
     db.collection(MONGODB_COLLECTIONS.podcasts).createIndexes([
       { key: { createdAt: -1 }, name: "podcasts_created_desc" },
       {

@@ -1,3 +1,4 @@
+import { AuthError, authErrorResponse, requireSession } from "@/lib/auth";
 import { getServerEnv } from "@/lib/config/env";
 import {
   ensureAtlasVectorSearchIndex,
@@ -6,8 +7,9 @@ import {
 } from "@/lib/db";
 import { databaseErrorResponse, jsonOk } from "@/lib/http/api-helpers";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    await requireSession(request);
     const env = getServerEnv();
     const db = await getInitializedDatabase();
     const status = await getAtlasVectorSearchIndexStatus(
@@ -17,12 +19,14 @@ export async function GET() {
     );
     return jsonOk(status);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
+    await requireSession(request);
     const env = getServerEnv();
     const db = await getInitializedDatabase();
     const result = await ensureAtlasVectorSearchIndex(
@@ -32,6 +36,7 @@ export async function POST() {
     );
     return jsonOk(result, result.created ? 201 : 200);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }

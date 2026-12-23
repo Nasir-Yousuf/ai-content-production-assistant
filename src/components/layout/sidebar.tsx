@@ -123,12 +123,12 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         <div className="rounded-lg border border-border bg-surface-muted/70 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-foreground">
-              Evals &amp; Observability
+              Production Ready
             </span>
-            <Badge variant="accent">Phase 7</Badge>
+            <Badge variant="success">Phase 8</Badge>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-foreground-muted">
-            Latency, token cost estimates, and offline eval suite are active.
+            Session auth, tenant isolation, security headers, and Vercel config active.
           </p>
           <Link
             href="/settings"

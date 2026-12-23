@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ProtectedPageGate } from "@/components/layout/protected-page-gate";
 import { PodcastsView } from "@/features/podcasts/components/podcasts-view";
 import { isMongoConfigured } from "@/lib/db/mongodb";
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function PodcastsPage() {
-  return <PodcastsView mongoConfigured={isMongoConfigured()} />;
+  return (
+    <ProtectedPageGate nextPath="/podcasts">
+      <PodcastsView mongoConfigured={isMongoConfigured()} />
+    </ProtectedPageGate>
+  );
 }

@@ -28,6 +28,7 @@ export async function listGeneratedAssets(
     episodeId?: string;
     podcastId?: string;
     generationType?: GenerationTaskType;
+    ownerId?: string;
   },
   db?: Db
 ): Promise<GeneratedAssetDto[]> {
@@ -41,6 +42,9 @@ export async function listGeneratedAssets(
   }
   if (options?.generationType) {
     filter.generationType = options.generationType;
+  }
+  if (options?.ownerId) {
+    filter.ownerId = options.ownerId;
   }
 
   const assets = await database
@@ -71,14 +75,17 @@ export async function listGeneratedAssets(
 
 export async function createGeneratedAsset(
   input: SaveGeneratedAssetInput,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<GeneratedAssetDto> {
   const database = await resolveDb(db);
   const episodeObjectId = parseObjectId(input.episodeId, "episodeId");
 
   const episode = await database
     .collection<EpisodeDocument>(MONGODB_COLLECTIONS.episodes)
-    .findOne({ _id: episodeObjectId });
+    .findOne(
+      ownerId ? { _id: episodeObjectId, ownerId } : { _id: episodeObjectId }
+    );
 
   if (!episode) {
     throw new DatabaseError({
@@ -105,6 +112,7 @@ export async function createGeneratedAsset(
   const doc: Omit<GeneratedAssetDocument, "_id"> = {
     podcastId: episode.podcastId,
     episodeId: episodeObjectId,
+    ...(ownerId ? { ownerId } : {}),
     ...(transcriptObjectId ? { transcriptId: transcriptObjectId } : {}),
     generationType: input.generationType,
     model: input.model,
@@ -134,14 +142,15 @@ export async function createGeneratedAsset(
 
 export async function deleteGeneratedAsset(
   id: string,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<{ deletedAssetId: string }> {
   const database = await resolveDb(db);
   const objectId = parseObjectId(id, "assetId");
 
   const result = await database
     .collection<GeneratedAssetDocument>(MONGODB_COLLECTIONS.generatedAssets)
-    .deleteOne({ _id: objectId });
+    .deleteOne(ownerId ? { _id: objectId, ownerId } : { _id: objectId });
 
   if (result.deletedCount === 0) {
     throw new DatabaseError({

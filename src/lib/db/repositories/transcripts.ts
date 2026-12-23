@@ -24,7 +24,7 @@ async function resolveDb(db?: Db): Promise<Db> {
 }
 
 export async function listTranscripts(
-  options?: { episodeId?: string; podcastId?: string },
+  options?: { episodeId?: string; podcastId?: string; ownerId?: string },
   db?: Db
 ): Promise<TranscriptDto[]> {
   const database = await resolveDb(db);
@@ -34,6 +34,9 @@ export async function listTranscripts(
   }
   if (options?.podcastId) {
     filter.podcastId = parseObjectId(options.podcastId, "podcastId");
+  }
+  if (options?.ownerId) {
+    filter.ownerId = options.ownerId;
   }
 
   const transcripts = await database
@@ -83,14 +86,15 @@ export async function listTranscripts(
 
 export async function getTranscriptById(
   id: string,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<TranscriptDto> {
   const database = await resolveDb(db);
   const objectId = parseObjectId(id, "transcriptId");
 
   const doc = await database
     .collection<TranscriptDocument>(MONGODB_COLLECTIONS.transcripts)
-    .findOne({ _id: objectId });
+    .findOne(ownerId ? { _id: objectId, ownerId } : { _id: objectId });
 
   if (!doc) {
     throw new DatabaseError({
@@ -117,14 +121,19 @@ export async function getTranscriptById(
 
 export async function getTranscriptByEpisodeId(
   episodeId: string,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<TranscriptDto | null> {
   const database = await resolveDb(db);
   const episodeObjectId = parseObjectId(episodeId, "episodeId");
 
   const doc = await database
     .collection<TranscriptDocument>(MONGODB_COLLECTIONS.transcripts)
-    .findOne({ episodeId: episodeObjectId });
+    .findOne(
+      ownerId
+        ? { episodeId: episodeObjectId, ownerId }
+        : { episodeId: episodeObjectId }
+    );
 
   if (!doc) return null;
 
@@ -149,7 +158,8 @@ export async function getTranscriptByEpisodeId(
  */
 export async function upsertTranscript(
   input: CreateTranscriptInput,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<{ transcript: TranscriptDto; created: boolean }> {
   const database = await resolveDb(db);
   const episodeObjectId = parseObjectId(input.episodeId, "episodeId");
@@ -157,7 +167,9 @@ export async function upsertTranscript(
   const episodesCol = database.collection<EpisodeDocument>(
     MONGODB_COLLECTIONS.episodes
   );
-  const episode = await episodesCol.findOne({ _id: episodeObjectId });
+  const episode = await episodesCol.findOne(
+    ownerId ? { _id: episodeObjectId, ownerId } : { _id: episodeObjectId }
+  );
 
   if (!episode) {
     throw new DatabaseError({
@@ -215,6 +227,7 @@ export async function upsertTranscript(
     const doc: Omit<TranscriptDocument, "_id"> = {
       episodeId: episodeObjectId,
       podcastId: episode.podcastId,
+      ...(ownerId ? { ownerId } : {}),
       sourceFormat: input.sourceFormat,
       ...(input.originalFilename
         ? { originalFilename: input.originalFilename }
@@ -260,7 +273,8 @@ export async function upsertTranscript(
 export async function updateTranscript(
   id: string,
   input: UpdateTranscriptInput,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<TranscriptDto> {
   const database = await resolveDb(db);
   const objectId = parseObjectId(id, "transcriptId");
@@ -268,7 +282,9 @@ export async function updateTranscript(
   const transcriptsCol = database.collection<TranscriptDocument>(
     MONGODB_COLLECTIONS.transcripts
   );
-  const existing = await transcriptsCol.findOne({ _id: objectId });
+  const existing = await transcriptsCol.findOne(
+    ownerId ? { _id: objectId, ownerId } : { _id: objectId }
+  );
 
   if (!existing) {
     throw new DatabaseError({
@@ -328,20 +344,22 @@ export async function updateTranscript(
     });
   }
 
-  return getTranscriptById(updated._id.toHexString(), database);
+  return getTranscriptById(updated._id.toHexString(), database, ownerId);
 }
 
 export async function deleteTranscript(
   id: string,
-  db?: Db
+  db?: Db,
+  ownerId?: string
 ): Promise<{ deletedTranscriptId: string; episodeId: string }> {
   const database = await resolveDb(db);
   const objectId = parseObjectId(id, "transcriptId");
+  const filter = ownerId ? { _id: objectId, ownerId } : { _id: objectId };
 
   const transcriptsCol = database.collection<TranscriptDocument>(
     MONGODB_COLLECTIONS.transcripts
   );
-  const existing = await transcriptsCol.findOne({ _id: objectId });
+  const existing = await transcriptsCol.findOne(filter);
   if (!existing) {
     throw new DatabaseError({
       code: "NOT_FOUND",
@@ -351,10 +369,14 @@ export async function deleteTranscript(
   }
 
   await Promise.all([
-    transcriptsCol.deleteOne({ _id: objectId }),
+    transcriptsCol.deleteOne(filter),
     database
       .collection(MONGODB_COLLECTIONS.transcriptChunks)
-      .deleteMany({ transcriptId: objectId }),
+      .deleteMany(
+        ownerId
+          ? { transcriptId: objectId, ownerId }
+          : { transcriptId: objectId }
+      ),
   ]);
 
   // Revert episode status from "transcribed" or "indexed" -> "draft" (preserve "published").

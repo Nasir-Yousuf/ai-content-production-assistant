@@ -44,6 +44,7 @@ export interface IndexTranscriptResult {
 
 export interface IndexTranscriptParams {
   force?: boolean;
+  ownerId?: string;
   chunkSizeChars?: number;
   chunkOverlapChars?: number;
   db?: Db;
@@ -76,7 +77,11 @@ export async function indexTranscript(
     MONGODB_COLLECTIONS.episodes
   );
 
-  const transcript = await transcriptsCol.findOne({ _id: transcriptObjectId });
+  const transcript = await transcriptsCol.findOne(
+    params?.ownerId
+      ? { _id: transcriptObjectId, ownerId: params.ownerId }
+      : { _id: transcriptObjectId }
+  );
   if (!transcript) {
     throw new DatabaseError({
       code: "NOT_FOUND",
@@ -190,6 +195,7 @@ export async function indexTranscript(
         transcriptId: transcript._id,
         episodeId: transcript.episodeId,
         podcastId: transcript.podcastId,
+        ...(transcript.ownerId ? { ownerId: transcript.ownerId } : {}),
         chunkIndex: draft.chunkIndex,
         text: draft.text,
         contentHash: draft.contentHash,
@@ -293,6 +299,7 @@ export async function semanticSearchTranscripts(
   input: TranscriptSearchInput,
   options?: {
     db?: Db;
+    ownerId?: string;
     embedOptions?: EmbedTextOptions;
     vectorIndexName?: string;
     vectorSearchFn?: (
@@ -311,6 +318,7 @@ export async function semanticSearchTranscripts(
 
   const searchOpts: VectorSearchQueryOptions = {
     vectorIndexName,
+    ownerId: options?.ownerId,
     podcastId: input.podcastId,
     episodeId: input.episodeId,
     limit: input.limit,

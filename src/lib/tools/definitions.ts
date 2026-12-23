@@ -305,6 +305,7 @@ const searchTranscriptTool: ApprovedToolDefinition<SearchTranscriptArgs> = {
 
     const searchOpts = {
       vectorIndexName: getServerEnv().MONGODB_VECTOR_INDEX_NAME,
+      ownerId: context.ownerId,
       podcastId: scoped.podcastId,
       episodeId: scoped.episodeId,
       limit: args.limit,

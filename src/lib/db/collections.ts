@@ -3,6 +3,8 @@
  * Shared across server modules and reference views.
  */
 export const MONGODB_COLLECTIONS = {
+  users: "users",
+  sessions: "sessions",
   podcasts: "podcasts",
   episodes: "episodes",
   transcripts: "transcripts",
@@ -20,7 +22,8 @@ export const VECTOR_SEARCH_CONFIG = {
 
 /**
  * MongoDB Atlas Vector Search index definition for `transcript_chunks`.
- * Matches `podcastId` and `episodeId` pre-filters alongside cosine similarity.
+ * Includes `ownerId` pre-filter for strict multi-tenant isolation alongside
+ * `podcastId` and `episodeId`.
  */
 export function buildVectorSearchIndexDefinition(
   dimensions: number = VECTOR_SEARCH_CONFIG.dimensions
@@ -32,6 +35,10 @@ export function buildVectorSearchIndexDefinition(
         path: VECTOR_SEARCH_CONFIG.embeddingField,
         numDimensions: dimensions,
         similarity: VECTOR_SEARCH_CONFIG.similarityMetric,
+      },
+      {
+        type: "filter" as const,
+        path: "ownerId",
       },
       {
         type: "filter" as const,

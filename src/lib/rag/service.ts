@@ -49,6 +49,7 @@ export type RagModelsClient = Pick<
 
 export interface RagServiceOptions {
   db?: Db;
+  ownerId?: string;
   model?: string;
   vectorIndexName?: string;
   timeoutMs?: number;
@@ -187,6 +188,7 @@ export async function* runRagQueryStream(
     const searchOpts: VectorSearchQueryOptions = {
       vectorIndexName:
         options?.vectorIndexName ?? getServerEnv().MONGODB_VECTOR_INDEX_NAME,
+      ownerId: options?.ownerId,
       podcastId: request.podcastId,
       episodeId: request.episodeId,
       limit: Math.min(request.limit * 2, 20), // Over-fetch slightly so deduplication leaves enough hits

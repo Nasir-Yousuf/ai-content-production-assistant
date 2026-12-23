@@ -133,3 +133,10 @@ export {
   type SearchTranscriptArgs,
   type ToolTraceEntry,
 } from "./tools";
+
+export {
+  loginSchema,
+  registerSchema,
+  type LoginInput,
+  type RegisterInput,
+} from "./auth";

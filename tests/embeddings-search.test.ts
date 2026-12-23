@@ -557,10 +557,14 @@ describe("Reliable indexing pipeline & Atlas Vector Search retrieval", () => {
     assert.equal(recovered.status, "indexed");
     assert.ok(recovered.reusedChunks >= 1);
 
-    // 7. Atlas Vector Search index definition includes filter fields
+    // 7. Atlas Vector Search index definition includes ownerId, podcastId & episodeId filter fields
     const def = buildVectorSearchIndexDefinition(768);
-    assert.equal(def.fields.length, 3);
+    assert.equal(def.fields.length, 4);
     assert.equal(def.fields[0].numDimensions, 768);
+    assert.equal(
+      def.fields.some((f) => f.type === "filter" && f.path === "ownerId"),
+      true
+    );
 
     // 8. Cascade delete cleans up transcript_chunks
     await deleteTranscript(trB.id, db);

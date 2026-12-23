@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { AuthError, authErrorResponse, requireSession } from "@/lib/auth";
 import {
   classifyGeminiError,
   createNotConfiguredError,
@@ -141,6 +142,13 @@ export async function POST(request: Request) {
         issues,
       })
     );
+  }
+
+  try {
+    await requireSession(request);
+  } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
+    return errorResponse(classifyGeminiError(error));
   }
 
   if (!isGeminiConfigured()) {

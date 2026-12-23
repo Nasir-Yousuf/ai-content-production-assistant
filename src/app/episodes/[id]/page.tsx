@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { ProtectedPageGate } from "@/components/layout/protected-page-gate";
 import { EpisodeDetailView } from "@/features/podcasts/components/episode-detail-view";
 
 export const metadata: Metadata = {
@@ -13,7 +14,11 @@ interface PageProps {
 
 async function EpisodeDetailLoader({ params }: PageProps) {
   const { id } = await params;
-  return <EpisodeDetailView episodeId={id} />;
+  return (
+    <ProtectedPageGate nextPath={`/episodes/${id}`}>
+      <EpisodeDetailView episodeId={id} />
+    </ProtectedPageGate>
+  );
 }
 
 export default function EpisodeDetailPage({ params }: PageProps) {

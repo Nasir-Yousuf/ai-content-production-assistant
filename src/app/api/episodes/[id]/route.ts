@@ -1,3 +1,4 @@
+import { AuthError, authErrorResponse, requireSession } from "@/lib/auth";
 import {
   deleteEpisode,
   getEpisodeById,
@@ -17,38 +18,44 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   try {
+    const session = await requireSession(request);
     const { id } = await context.params;
     const [episode, transcript, generatedAssets] = await Promise.all([
-      getEpisodeById(id),
-      getTranscriptByEpisodeId(id),
-      listGeneratedAssets({ episodeId: id }),
+      getEpisodeById(id, undefined, session.id),
+      getTranscriptByEpisodeId(id, undefined, session.id),
+      listGeneratedAssets({ episodeId: id, ownerId: session.id }),
     ]);
     return jsonOk({ episode, transcript, generatedAssets });
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
+    const session = await requireSession(request);
     const { id } = await context.params;
     const raw = await readBoundedJson(request, 64 * 1024);
     const input = validateWithZod(updateEpisodeSchema, raw);
-    const updated = await updateEpisode(id, input);
+    const updated = await updateEpisode(id, input, undefined, session.id);
     return jsonOk(updated);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
+export async function DELETE(request: Request, context: RouteContext) {
   try {
+    const session = await requireSession(request);
     const { id } = await context.params;
-    const result = await deleteEpisode(id);
+    const result = await deleteEpisode(id, undefined, session.id);
     return jsonOk(result);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }

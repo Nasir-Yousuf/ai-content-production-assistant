@@ -97,3 +97,19 @@ export const generateApiRateLimiter = createRateLimiter({
   maxRequests: 20,
   windowMs: 60_000,
 });
+
+/**
+ * Stricter rate limiter for auth endpoints (10 attempts / 15 minutes / client IP).
+ */
+export const authApiRateLimiter = createRateLimiter({
+  maxRequests: 10,
+  windowMs: 15 * 60_000,
+});
+
+/**
+ * Rate limiter for embedding/indexing endpoints (12 requests / minute / client IP).
+ */
+export const indexingApiRateLimiter = createRateLimiter({
+  maxRequests: 12,
+  windowMs: 60_000,
+});

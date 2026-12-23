@@ -1,7 +1,5 @@
-import {
-  createGeneratedAsset,
-  listGeneratedAssets,
-} from "@/lib/db";
+import { AuthError, authErrorResponse, requireSession } from "@/lib/auth";
+import { createGeneratedAsset, listGeneratedAssets } from "@/lib/db";
 import {
   databaseErrorResponse,
   jsonOk,
@@ -16,6 +14,7 @@ import {
 
 export async function GET(request: Request) {
   try {
+    const session = await requireSession(request);
     const { searchParams } = new URL(request.url);
     const episodeId = searchParams.get("episodeId") || undefined;
     const podcastId = searchParams.get("podcastId") || undefined;
@@ -33,20 +32,24 @@ export async function GET(request: Request) {
       episodeId,
       podcastId,
       generationType,
+      ownerId: session.id,
     });
     return jsonOk(assets);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const session = await requireSession(request);
     const raw = await readBoundedJson(request, 512 * 1024);
     const input = validateWithZod(saveGeneratedAssetSchema, raw);
-    const created = await createGeneratedAsset(input);
+    const created = await createGeneratedAsset(input, undefined, session.id);
     return jsonOk(created, 201);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }

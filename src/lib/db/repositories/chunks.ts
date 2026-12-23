@@ -35,6 +35,7 @@ export async function listChunksByTranscriptId(
 
 export interface VectorSearchQueryOptions {
   vectorIndexName?: string;
+  ownerId?: string;
   podcastId?: string;
   episodeId?: string;
   limit?: number;
@@ -64,6 +65,9 @@ export async function searchTranscriptChunksByVector(
   const numCandidates = options?.numCandidates ?? Math.max(limit * 15, 100);
 
   const filter: Record<string, unknown> = {};
+  if (options?.ownerId) {
+    filter.ownerId = options.ownerId;
+  }
   if (options?.podcastId) {
     filter.podcastId = parseObjectId(options.podcastId, "podcastId");
   }

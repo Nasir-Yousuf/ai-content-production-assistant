@@ -221,22 +221,24 @@ export function SettingsView({ readiness }: SettingsViewProps) {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4 text-foreground-muted" aria-hidden="true" />
-              <CardTitle>Authentication & Workspace Controls</CardTitle>
+              <Lock className="h-4 w-4 text-success" aria-hidden="true" />
+              <CardTitle>Authentication &amp; Tenant Isolation</CardTitle>
             </div>
             <CardDescription>
-              Deferred until core Phase 2 workflows are complete.
+              Active across all protected routes and API endpoints.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-xs leading-relaxed text-foreground-muted">
-              User sign-in, session management, multi-tenant podcast ownership,
-              and API rate limiting are intentionally omitted in Phase 1. Keep
-              the workspace local or protected behind deployment access controls
-              until authentication is added.
+              Users register and sign in with <code className="font-mono">scrypt</code>-hashed
+              passwords. Sessions are random 256-bit tokens stored SHA-256 hashed in
+              MongoDB with TTL expiry and issued via <code className="font-mono">HttpOnly</code>{" "}
+              <code className="font-mono">SameSite=Lax</code> cookies. Every CRUD,
+              embedding, vector search, RAG, and tool call filters by verified{" "}
+              <code className="font-mono">ownerId</code>.
             </p>
             <div className="mt-4">
-              <Badge variant="outline">Planned for later phase</Badge>
+              <Badge variant="success">Enabled</Badge>
             </div>
           </CardContent>
         </Card>

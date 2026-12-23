@@ -1,3 +1,4 @@
+import { AuthError, authErrorResponse, requireSession } from "@/lib/auth";
 import {
   deleteTranscript,
   getTranscriptById,
@@ -18,34 +19,40 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(_request: Request, context: RouteContext) {
+export async function GET(request: Request, context: RouteContext) {
   try {
+    const session = await requireSession(request);
     const { id } = await context.params;
-    const transcript = await getTranscriptById(id);
+    const transcript = await getTranscriptById(id, undefined, session.id);
     return jsonOk(transcript);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
+    const session = await requireSession(request);
     const { id } = await context.params;
     const raw = await readBoundedJson(request, TRANSCRIPT_MAX_FILE_BYTES);
     const input = validateWithZod(updateTranscriptSchema, raw);
-    const updated = await updateTranscript(id, input);
+    const updated = await updateTranscript(id, input, undefined, session.id);
     return jsonOk(updated);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
+export async function DELETE(request: Request, context: RouteContext) {
   try {
+    const session = await requireSession(request);
     const { id } = await context.params;
-    const result = await deleteTranscript(id);
+    const result = await deleteTranscript(id, undefined, session.id);
     return jsonOk(result);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }

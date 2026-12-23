@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ProtectedPageGate } from "@/components/layout/protected-page-gate";
 import { TranscriptsView } from "@/features/transcripts/components/transcripts-view";
 import { isMongoConfigured } from "@/lib/db/mongodb";
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function TranscriptsPage() {
-  return <TranscriptsView mongoConfigured={isMongoConfigured()} />;
+  return (
+    <ProtectedPageGate nextPath="/transcripts">
+      <TranscriptsView mongoConfigured={isMongoConfigured()} />
+    </ProtectedPageGate>
+  );
 }

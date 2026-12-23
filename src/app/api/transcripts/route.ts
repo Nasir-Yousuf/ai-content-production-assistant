@@ -1,8 +1,5 @@
-import {
-  DatabaseError,
-  listTranscripts,
-  upsertTranscript,
-} from "@/lib/db";
+import { AuthError, authErrorResponse, requireSession } from "@/lib/auth";
+import { DatabaseError, listTranscripts, upsertTranscript } from "@/lib/db";
 import {
   databaseErrorResponse,
   jsonOk,
@@ -20,23 +17,25 @@ import {
 
 export async function GET(request: Request) {
   try {
+    const session = await requireSession(request);
     const { searchParams } = new URL(request.url);
     const episodeId = searchParams.get("episodeId") || undefined;
     const podcastId = searchParams.get("podcastId") || undefined;
-    const transcripts = await listTranscripts({ episodeId, podcastId });
+    const transcripts = await listTranscripts({
+      episodeId,
+      podcastId,
+      ownerId: session.id,
+    });
     return jsonOk(transcripts);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }
 
-/**
- * Supports both:
- * 1) `application/json` (pasted transcript text)
- * 2) `multipart/form-data` (uploaded .txt, .srt, .vtt, or .json file, max 2 MB)
- */
 export async function POST(request: Request) {
   try {
+    const session = await requireSession(request);
     const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
 
     if (contentType.includes("multipart/form-data")) {
@@ -83,15 +82,24 @@ export async function POST(request: Request) {
         language,
       });
 
-      const { transcript, created } = await upsertTranscript(input);
+      const { transcript, created } = await upsertTranscript(
+        input,
+        undefined,
+        session.id
+      );
       return jsonOk(transcript, created ? 201 : 200);
     }
 
     const raw = await readBoundedJson(request, TRANSCRIPT_MAX_FILE_BYTES);
     const input = validateWithZod(createTranscriptSchema, raw);
-    const { transcript, created } = await upsertTranscript(input);
+    const { transcript, created } = await upsertTranscript(
+      input,
+      undefined,
+      session.id
+    );
     return jsonOk(transcript, created ? 201 : 200);
   } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
     return databaseErrorResponse(error);
   }
 }

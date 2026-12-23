@@ -15,12 +15,13 @@ import {
 } from "../src/lib/observability/metrics";
 
 describe("Phase 7 API route guards & observability", () => {
-  it("GET /api/health returns phase 7 and boolean readiness without secrets", async () => {
+  it("GET /api/health returns phase 8 and auth enabled flag without secrets", async () => {
     const res = await healthGet();
     assert.equal(res.status, 200);
     const json = await res.json();
     assert.equal(json.status, "ok");
-    assert.equal(json.phase, 7);
+    assert.equal(json.phase, 8);
+    assert.equal(json.services.auth.enabled, true);
     assert.equal(typeof json.services.gemini.configured, "boolean");
     assert.equal(JSON.stringify(json).includes("GEMINI_API_KEY"), false);
   });
@@ -57,7 +58,7 @@ describe("Phase 7 API route guards & observability", () => {
     assert.equal(invalidInput.status, 400);
   });
 
-  it("POST /api/ask, /api/assistant, and /api/podcasts reject invalid bodies with 400", async () => {
+  it("POST /api/ask, /api/assistant reject invalid bodies (400) and /api/podcasts requires auth (401)", async () => {
     const badAsk = await askPost(
       new Request("http://localhost/api/ask", {
         method: "POST",
@@ -76,14 +77,14 @@ describe("Phase 7 API route guards & observability", () => {
     );
     assert.equal(badAssistant.status, 400);
 
-    const badPodcast = await podcastsPost(
+    const unauthPodcast = await podcastsPost(
       new Request("http://localhost/api/podcasts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: "A" }),
+        body: JSON.stringify({ title: "Unauthorized Show", hostName: "X" }),
       })
     );
-    assert.equal(badPodcast.status, 400);
+    assert.equal(unauthPodcast.status, 401);
   });
 
   it("records latency, error categories, tokens & estimated cost without sensitive fields", () => {
@@ -116,7 +117,9 @@ describe("Phase 7 API route guards & observability", () => {
 
   it("GET /api/monitoring returns safe metadata snapshot outside Next request scope", async () => {
     try {
-      const monRes = await monitoringGet();
+      const monRes = await monitoringGet(
+        new Request("http://localhost/api/monitoring")
+      );
       assert.equal(monRes.status, 200);
       const monJson = await monRes.json();
       assert.equal(typeof monJson.data.observability.totalRequests, "number");

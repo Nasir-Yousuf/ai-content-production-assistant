@@ -1,3 +1,4 @@
+import { AuthError, authErrorResponse, requireSession } from "@/lib/auth";
 import {
   classifyGeminiError,
   createNotConfiguredError,
@@ -65,6 +66,14 @@ export async function POST(request: Request) {
     return databaseErrorResponse(error);
   }
 
+  let session;
+  try {
+    session = await requireSession(request);
+  } catch (error) {
+    if (error instanceof AuthError) return authErrorResponse(error);
+    return databaseErrorResponse(error);
+  }
+
   if (!isMongoConfigured()) {
     return databaseErrorResponse(createDatabaseNotConfiguredError());
   }
@@ -88,6 +97,7 @@ export async function POST(request: Request) {
         try {
           for await (const event of runAssistantStream(input, {
             signal: request.signal,
+            toolContext: { ownerId: session.id },
           })) {
             if (event.type === "done") {
               recordAiEvent({
@@ -144,7 +154,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const answer = await runAssistantQuery(input, { signal: request.signal });
+    const answer = await runAssistantQuery(input, {
+      signal: request.signal,
+      toolContext: { ownerId: session.id },
+    });
     return Response.json(
       { data: answer },
       { status: 200, headers: { "Cache-Control": "no-store" } }
