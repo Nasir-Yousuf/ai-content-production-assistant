@@ -121,12 +121,12 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         <div className="rounded-lg border border-border bg-surface-muted/70 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-foreground">
-              Grounded RAG
+              Tool Calling
             </span>
-            <Badge variant="accent">Phase 5</Badge>
+            <Badge variant="accent">Phase 6</Badge>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-foreground-muted">
-            Transcript Q&amp;A assistant with inline citations and streaming is active.
+            Controlled Gemini function calling with Zod guards is active.
           </p>
           <Link
             href="/settings"

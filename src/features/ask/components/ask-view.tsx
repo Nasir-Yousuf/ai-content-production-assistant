@@ -14,6 +14,7 @@ import {
   Sparkles,
   Trash2,
   User,
+  Wrench,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -24,9 +25,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import type { EpisodeDto, PodcastDto } from "@/lib/db/models";
 import type {
+  AssistantStreamEvent,
   RagContextStats,
   RagSourceDto,
   RagStreamEvent,
+  ToolTraceEntry,
 } from "@/lib/validation";
 
 interface ChatMessage {
@@ -34,6 +37,8 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   sources?: RagSourceDto[];
+  toolTrace?: ToolTraceEntry[];
+  activeTools?: string[];
   insufficientEvidence?: boolean;
   contextStats?: RagContextStats;
   model?: string;
@@ -59,6 +64,7 @@ export function AskView({
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [question, setQuestion] = useState("");
+  const [mode, setMode] = useState<"assistant" | "rag">("assistant");
   const [isLoading, setIsLoading] = useState(false);
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const abortRef = useRef<AbortController | null>(null);
@@ -157,7 +163,8 @@ export function AskView({
     abortRef.current = controller;
 
     try {
-      const res = await fetch("/api/ask", {
+      const endpoint = mode === "assistant" ? "/api/assistant" : "/api/ask";
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -165,8 +172,7 @@ export function AskView({
           ...(podcastId ? { podcastId } : {}),
           ...(episodeId ? { episodeId } : {}),
           history,
-          limit: 6,
-          minScore: 0.45,
+          ...(mode === "rag" ? { limit: 6, minScore: 0.45 } : {}),
           stream: true,
         }),
         signal: controller.signal,
@@ -206,8 +212,33 @@ export function AskView({
       const decoder = new TextDecoder();
       let buffer = "";
 
-      const applyEvent = (event: RagStreamEvent) => {
-        if (event.type === "sources") {
+      const applyEvent = (event: RagStreamEvent | AssistantStreamEvent) => {
+        if (event.type === "tool_call") {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    activeTools: [...(m.activeTools ?? []), event.toolName],
+                  }
+                : m
+            )
+          );
+        } else if (event.type === "tool_result") {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    activeTools: (m.activeTools ?? []).filter(
+                      (name) => name !== event.entry.toolName
+                    ),
+                    toolTrace: [...(m.toolTrace ?? []), event.entry],
+                  }
+                : m
+            )
+          );
+        } else if (event.type === "sources") {
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -232,16 +263,47 @@ export function AskView({
             )
           );
         } else if (event.type === "done") {
+          const normalizedSources: RagSourceDto[] =
+            "toolTrace" in event
+              ? event.sources.map((src, idx) => ({
+                  citationNumber: idx + 1,
+                  chunkId: src.chunkId,
+                  transcriptId: "",
+                  episodeId: src.episodeId,
+                  episodeTitle: src.episodeTitle,
+                  podcastId: src.podcastId,
+                  podcastTitle: src.podcastTitle,
+                  chunkIndex: src.chunkIndex,
+                  text: src.text,
+                  score: src.score ?? 0,
+                  startTimestamp: src.startTimestamp,
+                  endTimestamp: src.endTimestamp,
+                  speaker: src.speaker,
+                }))
+              : event.sources;
+
+          if (normalizedSources.length > 0) {
+            setExpandedSources((prev) => ({ ...prev, [assistantId]: true }));
+          }
+
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
                 ? {
                     ...m,
                     content: event.answer,
-                    sources: event.sources,
-                    insufficientEvidence: event.insufficientEvidence,
-                    contextStats: event.contextStats,
+                    sources: normalizedSources,
+                    toolTrace: "toolTrace" in event ? event.toolTrace : m.toolTrace,
+                    insufficientEvidence:
+                      "insufficientEvidence" in event
+                        ? event.insufficientEvidence
+                        : false,
+                    contextStats:
+                      "contextStats" in event
+                        ? event.contextStats
+                        : m.contextStats,
                     model: event.model,
+                    activeTools: [],
                     streaming: false,
                   }
                 : m
@@ -251,7 +313,7 @@ export function AskView({
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
-                ? { ...m, streaming: false, error: event.message }
+                ? { ...m, activeTools: [], streaming: false, error: event.message }
                 : m
             )
           );
@@ -306,10 +368,10 @@ export function AskView({
         title="Ask AI"
         badge={
           <Badge variant={mongoConfigured && geminiConfigured ? "success" : "warning"}>
-            Grounded RAG ({generationModel})
+            {mode === "assistant" ? "Tool Calling" : "Direct RAG"} ({generationModel})
           </Badge>
         }
-        description="Ask natural-language questions answered strictly from indexed podcast transcripts, with inline citations and supporting excerpts."
+        description="Ask natural-language questions — the assistant automatically uses approved backend tools (searchEpisodes, getEpisodeDetails, searchTranscript, getTranscriptExcerpt) or direct streaming RAG."
         actions={
           messages.length > 0 ? (
             <Button
@@ -331,9 +393,35 @@ export function AskView({
 
       {!mongoConfigured ? <DbSetupBanner /> : null}
 
-      {/* Scope Bar */}
+      {/* Scope & Mode Bar */}
       <Card>
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-2">
+        <CardContent className="grid gap-3 p-4 sm:grid-cols-3">
+          <div>
+            <p className="mb-1 text-xs font-medium text-foreground">
+              Assistant mode
+            </p>
+            <div className="flex gap-1.5">
+              <Button
+                type="button"
+                variant={mode === "assistant" ? "primary" : "outline"}
+                size="sm"
+                onClick={() => setMode("assistant")}
+                className="flex-1"
+              >
+                <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                Auto Tools
+              </Button>
+              <Button
+                type="button"
+                variant={mode === "rag" ? "primary" : "outline"}
+                size="sm"
+                onClick={() => setMode("rag")}
+                className="flex-1"
+              >
+                Direct RAG
+              </Button>
+            </div>
+          </div>
           <div>
             <label
               htmlFor="rag-podcast-scope"
@@ -427,6 +515,37 @@ export function AskView({
                     ) : null}
                   </div>
 
+                  {(msg.toolTrace && msg.toolTrace.length > 0) ||
+                  (msg.activeTools && msg.activeTools.length > 0) ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {msg.activeTools?.map((tool, idx) => (
+                        <Badge key={`${tool}-${idx}`} variant="accent">
+                          <Loader2
+                            className="h-3 w-3 animate-spin"
+                            aria-hidden="true"
+                          />
+                          {tool}
+                        </Badge>
+                      ))}
+                      {msg.toolTrace?.map((entry) => (
+                        <Badge
+                          key={entry.callId}
+                          variant={
+                            entry.status === "ok"
+                              ? "neutral"
+                              : entry.status === "denied"
+                                ? "danger"
+                                : "warning"
+                          }
+                          title={entry.summary}
+                        >
+                          <Wrench className="h-3 w-3" aria-hidden="true" />
+                          {entry.toolName} • {entry.durationMs}ms
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
+
                   {msg.error ? (
                     <div className="flex items-start gap-2 rounded-lg border border-danger-border bg-danger-muted px-3 py-2 text-xs text-danger">
                       <AlertCircle
@@ -441,7 +560,9 @@ export function AskView({
                     </div>
                   ) : (
                     <p className="text-xs text-foreground-muted">
-                      Retrieving supporting transcript evidence...
+                      {mode === "assistant"
+                        ? "Selecting approved tools and querying your podcast library..."
+                        : "Retrieving supporting transcript evidence..."}
                     </p>
                   )}
 

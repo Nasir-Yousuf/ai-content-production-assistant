@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --conditions=react-server --import ./tests/register-loader.mjs --test tests/ai-generation.test.ts tests/database-crud.test.ts tests/embeddings-search.test.ts tests/rag-qa.test.ts"
+    "test": "node --conditions=react-server --import ./tests/register-loader.mjs --test tests/ai-generation.test.ts tests/database-crud.test.ts tests/embeddings-search.test.ts tests/rag-qa.test.ts tests/function-calling.test.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

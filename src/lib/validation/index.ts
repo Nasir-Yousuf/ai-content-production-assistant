@@ -112,3 +112,24 @@ export {
   type RagSourceDto,
   type RagStreamEvent,
 } from "./rag";
+
+export {
+  APPROVED_TOOL_NAMES,
+  MAX_TOOL_ITERATIONS,
+  MAX_TOTAL_TOOL_CALLS,
+  assistantQueryRequestSchema,
+  getEpisodeDetailsArgsSchema,
+  getTranscriptExcerptArgsSchema,
+  searchEpisodesArgsSchema,
+  searchTranscriptArgsSchema,
+  type ApprovedToolName,
+  type AssistantAnswerPayload,
+  type AssistantQueryRequest,
+  type AssistantSourceExcerpt,
+  type AssistantStreamEvent,
+  type GetEpisodeDetailsArgs,
+  type GetTranscriptExcerptArgs,
+  type SearchEpisodesArgs,
+  type SearchTranscriptArgs,
+  type ToolTraceEntry,
+} from "./tools";
