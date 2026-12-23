@@ -18,5 +18,32 @@ export const VECTOR_SEARCH_CONFIG = {
   dimensions: 768,
 } as const;
 
+/**
+ * MongoDB Atlas Vector Search index definition for `transcript_chunks`.
+ * Matches `podcastId` and `episodeId` pre-filters alongside cosine similarity.
+ */
+export function buildVectorSearchIndexDefinition(
+  dimensions: number = VECTOR_SEARCH_CONFIG.dimensions
+) {
+  return {
+    fields: [
+      {
+        type: "vector" as const,
+        path: VECTOR_SEARCH_CONFIG.embeddingField,
+        numDimensions: dimensions,
+        similarity: VECTOR_SEARCH_CONFIG.similarityMetric,
+      },
+      {
+        type: "filter" as const,
+        path: "podcastId",
+      },
+      {
+        type: "filter" as const,
+        path: "episodeId",
+      },
+    ],
+  };
+}
+
 export type CollectionName =
   (typeof MONGODB_COLLECTIONS)[keyof typeof MONGODB_COLLECTIONS];

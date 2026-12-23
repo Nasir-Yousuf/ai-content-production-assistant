@@ -75,12 +75,36 @@ export const updateTranscriptSchema = z
     message: "Provide at least one field to update.",
   });
 
+export const DEFAULT_CHUNK_SIZE_CHARS = 1200;
+export const DEFAULT_CHUNK_OVERLAP_CHARS = 200;
+
+export const indexTranscriptOptionsSchema = z
+  .object({
+    force: z.boolean().default(false),
+    chunkSizeChars: z.coerce
+      .number()
+      .int()
+      .min(200)
+      .max(4000)
+      .default(DEFAULT_CHUNK_SIZE_CHARS),
+    chunkOverlapChars: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1000)
+      .default(DEFAULT_CHUNK_OVERLAP_CHARS),
+  })
+  .refine((val) => val.chunkOverlapChars < val.chunkSizeChars, {
+    message: "chunkOverlapChars must be smaller than chunkSizeChars",
+    path: ["chunkOverlapChars"],
+  });
+
 export const transcriptSearchSchema = z.object({
   query: nonEmptyString(2, 400),
   podcastId: objectIdSchema.optional(),
   episodeId: objectIdSchema.optional(),
   limit: z.coerce.number().int().min(1).max(25).default(8),
-  minScore: z.coerce.number().min(0).max(1).default(0.65),
+  minScore: z.coerce.number().min(0).max(1).default(0.45),
 });
 
 export const transcriptChunkSchema = z.object({
@@ -101,5 +125,8 @@ export type TranscriptIngestionInput = z.infer<
 >;
 export type CreateTranscriptInput = z.infer<typeof createTranscriptSchema>;
 export type UpdateTranscriptInput = z.infer<typeof updateTranscriptSchema>;
+export type IndexTranscriptOptions = z.infer<
+  typeof indexTranscriptOptionsSchema
+>;
 export type TranscriptSearchInput = z.infer<typeof transcriptSearchSchema>;
 export type TranscriptChunkInput = z.infer<typeof transcriptChunkSchema>;

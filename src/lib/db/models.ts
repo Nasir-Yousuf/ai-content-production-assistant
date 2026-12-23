@@ -46,6 +46,12 @@ export interface EpisodeDocument {
   updatedAt: Date;
 }
 
+export type TranscriptIndexingStatus =
+  | "pending"
+  | "indexing"
+  | "indexed"
+  | "failed";
+
 export interface TranscriptDocument {
   _id: ObjectId;
   episodeId: ObjectId;
@@ -59,6 +65,37 @@ export interface TranscriptDocument {
   language: string;
   wordCount: number;
   charCount: number;
+  indexingStatus?: TranscriptIndexingStatus;
+  transcriptHash?: string;
+  chunkCount?: number;
+  embeddingModel?: string;
+  embeddingDimensions?: number;
+  indexedAt?: Date;
+  indexingError?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface TranscriptChunkDocument {
+  _id: ObjectId;
+  chunkId: string;
+  transcriptId: ObjectId;
+  episodeId: ObjectId;
+  podcastId: ObjectId;
+  ownerId?: string;
+  chunkIndex: number;
+  text: string;
+  contentHash: string;
+  transcriptHash: string;
+  embedding: number[];
+  embeddingModel: string;
+  embeddingDimensions: number;
+  startSeconds?: number;
+  endSeconds?: number;
+  startTimestamp?: string;
+  endTimestamp?: string;
+  speaker?: string;
+  tokenCount: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -132,8 +169,32 @@ export interface TranscriptDto {
   language: string;
   wordCount: number;
   charCount: number;
+  indexingStatus: TranscriptIndexingStatus;
+  chunkCount: number;
+  embeddingModel?: string;
+  embeddingDimensions?: number;
+  indexedAt?: string;
+  indexingError?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SearchResultDto {
+  chunkId: string;
+  transcriptId: string;
+  episodeId: string;
+  episodeTitle?: string;
+  podcastId: string;
+  podcastTitle?: string;
+  chunkIndex: number;
+  text: string;
+  score: number;
+  startSeconds?: number;
+  endSeconds?: number;
+  startTimestamp?: string;
+  endTimestamp?: string;
+  speaker?: string;
+  embeddingModel: string;
 }
 
 export interface GeneratedAssetDto {
@@ -248,6 +309,14 @@ export function serializeTranscript(
     language: doc.language,
     wordCount: doc.wordCount,
     charCount: doc.charCount,
+    indexingStatus: doc.indexingStatus ?? "pending",
+    chunkCount: doc.chunkCount ?? 0,
+    ...(doc.embeddingModel ? { embeddingModel: doc.embeddingModel } : {}),
+    ...(doc.embeddingDimensions !== undefined
+      ? { embeddingDimensions: doc.embeddingDimensions }
+      : {}),
+    ...(doc.indexedAt ? { indexedAt: doc.indexedAt.toISOString() } : {}),
+    ...(doc.indexingError ? { indexingError: doc.indexingError } : {}),
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
   };

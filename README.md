@@ -1,110 +1,81 @@
 # CastCraft — AI Podcast Content Production Assistant
 
-CastCraft is a SaaS application foundation designed to help podcast creators, video editors, and content marketers turn episode transcripts into structured content assets and searchable knowledge:
+CastCraft is a full-stack SaaS application built with **Next.js App Router**, **TypeScript**, **Tailwind CSS**, **Google Gemini API (`@google/genai`)**, **Zod**, **MongoDB Atlas**, and **MongoDB Atlas Vector Search**.
 
-- Podcast summaries & key takeaways
-- YouTube titles, descriptions, chapters, and SEO tags
-- Platform-specific social media captions
-- Important verbatim quotes with speaker/timestamp metadata
-- Short-form video clip ideas with hooks and editing notes
-- Transcript-based Q&A powered by MongoDB Atlas Vector Search
+It helps podcast creators, video editors, and content marketers transform podcast transcripts into:
 
-> **Current Stage: Phase 1 (Foundation Only)**
-> This phase delivers the Next.js App Router architecture, responsive SaaS dashboard, reusable UI components, Zod validation schemas, and server-only Gemini & MongoDB Atlas client wrappers. Live AI generation, database CRUD, embeddings/RAG, and authentication are intentionally deferred to later phases.
+- Grounded podcast summaries & key takeaways
+- YouTube title suggestions & descriptions (with verified-only chapters)
+- Platform-adapted social media captions (LinkedIn, X, Instagram, TikTok)
+- Verbatim important quotes
+- Short-form video clip ideas anchored to transcript excerpts
+- Semantic vector search across all saved podcast episodes
 
 ---
 
 ## Tech Stack
 
-- **Framework:** Next.js App Router (TypeScript)
+- **Framework:** Next.js 16 App Router (TypeScript, Turbopack)
 - **Styling:** Tailwind CSS v4 with centralized design tokens
-- **AI SDK:** Official `@google/genai` SDK (server-only client prepared)
-- **Validation:** Zod runtime schemas
-- **Database:** MongoDB Atlas (`mongodb` Node.js driver + Vector Search config)
-- **Icons:** Lucide React
-- **Deployment Target:** Vercel
+- **AI SDK:** Official `@google/genai` SDK (`gemini-3.5-flash-lite` for generation, `gemini-embedding-001` at `768` dims for embeddings)
+- **Validation:** Zod v4 runtime schemas (single source of truth for API validation & Gemini structured JSON schemas)
+- **Database:** MongoDB Atlas (`mongodb` Node.js driver v8) + Atlas Vector Search (`$vectorSearch`)
+- **Testing:** Node.js built-in test runner (`node:test`) with zero extra test dependencies
 
 ---
 
-## Project Structure
+## Environment Setup
 
-```text
-src/
-├── app/                          # Next.js App Router routes & layout
-│   ├── api/health/route.ts       # Read-only service readiness endpoint
-│   ├── generate/page.tsx         # Generate Content (format contract preview)
-│   ├── podcasts/page.tsx         # My Podcasts (empty state + data model)
-│   ├── settings/page.tsx         # Settings (server-side env readiness flags)
-│   ├── transcripts/page.tsx      # Transcript Library (empty state + index spec)
-│   ├── globals.css               # Design tokens & Tailwind v4 @theme config
-│   ├── layout.tsx                # Root layout, fonts, metadata, AppShell
-│   └── page.tsx                  # Overview dashboard
-├── components/
-│   ├── layout/                   # AppShell, responsive Sidebar, TopHeader
-│   └── ui/                       # Badge, Button/ButtonLink, Card, EmptyState, PageHeader, SectionHeader, StatCard
-├── features/
-│   ├── generate/                 # Output format definitions & inspector UI
-│   ├── overview/                 # Overview dashboard view
-│   ├── podcasts/                 # Domain types & My Podcasts view
-│   ├── settings/                 # Settings types & readiness view
-│   └── transcripts/              # Domain types & Transcript Library view
-└── lib/
-    ├── ai/                       # Server-only Google Gemini client & defaults
-    ├── config/                   # Zod-validated env loader & nav config
-    ├── db/                       # Server-only MongoDB Atlas client & collections
-    ├── utils/                    # Class-name helper (cn)
-    └── validation/               # Zod schemas (common, podcast, transcript, content)
-```
+Copy `.env.example` to `.env.local` (or `.env`) and configure:
 
----
-
-## Getting Started
-
-### 1. Install dependencies
-
-```bash
-npm install
-```
-
-### 2. Configure environment variables
-
-Copy `.env.example` to `.env.local`:
-
-```bash
-cp .env.example .env.local
-```
-
-On Windows PowerShell:
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-Environment variables:
-
-| Variable | Required for Phase 1 | Purpose |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | No (Phase 2) | Google Gemini API key (server-side only) |
-| `GEMINI_MODEL` | No | Generation model override (default: `gemini-2.5-flash`) |
-| `GEMINI_EMBEDDING_MODEL` | No | Embedding model override (default: `text-embedding-004`) |
-| `MONGODB_URI` | No (Phase 2) | MongoDB Atlas connection string (server-side only) |
-| `MONGODB_DB_NAME` | No | Database name (default: `castcraft`) |
-| `MONGODB_VECTOR_INDEX_NAME` | No | Atlas Vector Search index name (default: `transcript_vector_index`) |
-| `NEXT_PUBLIC_APP_URL` | No | Public base URL (default: `http://localhost:3000`) |
-
-### 3. Run the development server
-
-```bash
-npm run dev
-```
-
-Visit `http://localhost:3000`. Check `/settings` or `GET /api/health` to verify non-secret server readiness flags.
+| `GEMINI_API_KEY` | — | Google Gemini API key (server-side only) |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Text generation model |
+| `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-001` | Text embedding model (`text-embedding-004` shut down Jan 14, 2026) |
+| `GEMINI_EMBEDDING_DIMENSIONS` | `768` | Matryoshka truncated dimensions (`128–3072`, L2-normalized) |
+| `MONGODB_URI` | — | MongoDB Atlas connection string (server-side only) |
+| `MONGODB_DB_NAME` | `castcraft` | Database name |
+| `MONGODB_VECTOR_INDEX_NAME` | `transcript_vector_index` | Atlas Vector Search index name |
+| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | Base app URL |
 
 ---
 
-## Verification Commands
+## MongoDB Atlas Vector Search Index
+
+CastCraft can create the index programmatically via **Create Index** on `/search` (`POST /api/transcripts/index-status`), or you can create it manually in MongoDB Atlas on the `transcript_chunks` collection:
+
+- **Index name:** `transcript_vector_index`
+- **Definition JSON:**
+
+```json
+{
+  "fields": [
+    {
+      "type": "vector",
+      "path": "embedding",
+      "numDimensions": 768,
+      "similarity": "cosine"
+    },
+    {
+      "type": "filter",
+      "path": "podcastId"
+    },
+    {
+      "type": "filter",
+      "path": "episodeId"
+    }
+  ]
+}
+```
+
+---
+
+## Scripts
 
 ```bash
+npm run dev        # Start local development server
+npm test           # Run all automated tests (generation, CRUD, chunking, embeddings, search)
 npx tsc --noEmit   # TypeScript type check
 npm run lint       # ESLint check
 npm run build      # Production build
@@ -112,19 +83,17 @@ npm run build      # Production build
 
 ---
 
-## Security Notes
+## Key Features by Milestone
 
-- `src/lib/config/env.ts`, `src/lib/ai/gemini.ts`, and `src/lib/db/mongodb.ts` import `server-only`, preventing accidental bundling into client components.
-- Never prefix `GEMINI_API_KEY` or `MONGODB_URI` with `NEXT_PUBLIC_`.
-- Both `/settings` and `/api/health` expose only boolean readiness indicators and non-secret model/index names.
+- **Phase 1 — Foundation:** Responsive App Router dashboard, design tokens, reusable UI components, server-only config boundaries, Zod schemas.
+- **Phase 2 — Gemini Generation:** Server-only `@google/genai` service, grounded anti-hallucination prompts, structured JSON output validated by Zod, NDJSON streaming, retries, timeouts, rate limiting.
+- **Phase 3 — MongoDB Atlas Persistence:** Full CRUD for podcasts, episodes, transcripts (`.txt`, `.srt`, `.vtt`, `.json` paste + upload up to 2 MB), and saved generated assets with cascading deletes and status transitions.
+- **Phase 4 — Embeddings & Vector Search:** Sentence/segment-boundary chunking with overlap, deterministic chunk IDs, `gemini-embedding-001` (`768` dims, explicit L2 normalization), duplicate prevention via SHA-256 hashing, chunk embedding reuse, safe replace-after-embed recovery, Atlas `$vectorSearch` retrieval with podcast/episode pre-filters, and `/search` UI.
 
 ---
 
-## Planned Next Steps (Phase 2)
+## Security Notes
 
-1. MongoDB Atlas CRUD for podcasts, episodes, and transcripts.
-2. Transcript upload parsing (`.txt`, `.srt`, `.vtt`, `.json`) and semantic chunking.
-3. Gemini embedding pipeline and MongoDB Atlas Vector Search index setup.
-4. Server-side Gemini structured generation endpoints using existing Zod contracts.
-5. Transcript-based RAG Q&A grounded in retrieved episode chunks.
-6. Authentication and multi-tenant workspace isolation.
+- `GEMINI_API_KEY` and `MONGODB_URI` are strictly server-side (`server-only` guards).
+- Error handlers redact API keys (`AIza...`) and MongoDB URIs (`mongodb+srv://...`).
+- Transcript text is wrapped inside `<transcript>` tags and treated strictly as untrusted source data during AI generation.

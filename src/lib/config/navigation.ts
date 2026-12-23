@@ -3,6 +3,7 @@ export type NavIconName =
   | "mic"
   | "sparkles"
   | "file-text"
+  | "search"
   | "settings";
 
 export interface NavigationItem {
@@ -36,6 +37,12 @@ export const PRIMARY_NAV_ITEMS: readonly NavigationItem[] = [
     href: "/transcripts",
     description: "Stored transcripts and vector search index",
     icon: "file-text",
+  },
+  {
+    label: "Semantic Search",
+    href: "/search",
+    description: "Search across transcripts with vector embeddings",
+    icon: "search",
   },
   {
     label: "Settings",

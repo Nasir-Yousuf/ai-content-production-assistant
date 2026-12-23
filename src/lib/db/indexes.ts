@@ -1,6 +1,10 @@
 import type { Db } from "mongodb";
 
-import { MONGODB_COLLECTIONS } from "@/lib/db/collections";
+import {
+  buildVectorSearchIndexDefinition,
+  MONGODB_COLLECTIONS,
+  VECTOR_SEARCH_CONFIG,
+} from "@/lib/db/collections";
 
 interface IndexInitState {
   promise: Promise<void> | null;
@@ -19,9 +23,8 @@ function getIndexState(): IndexInitState {
 }
 
 /**
- * Ensures required indexes exist on core Phase 3 collections.
+ * Ensures required standard indexes exist on all collections including `transcript_chunks`.
  * Runs idempotently once per process per database name (resets if initialization fails).
- * Vector search indexes for embeddings are intentionally deferred.
  */
 export function ensureDatabaseIndexes(db: Db): Promise<void> {
   const state = getIndexState();
@@ -67,6 +70,31 @@ export function ensureDatabaseIndexes(db: Db): Promise<void> {
         sparse: true,
       },
     ]),
+    db.collection(MONGODB_COLLECTIONS.transcriptChunks).createIndexes([
+      {
+        key: { chunkId: 1 },
+        name: "chunks_chunk_id_unique",
+        unique: true,
+      },
+      {
+        key: { episodeId: 1, chunkIndex: 1 },
+        name: "chunks_episode_index_unique",
+        unique: true,
+      },
+      {
+        key: { podcastId: 1, episodeId: 1 },
+        name: "chunks_podcast_episode",
+      },
+      {
+        key: { transcriptId: 1, contentHash: 1 },
+        name: "chunks_transcript_hash",
+      },
+      {
+        key: { ownerId: 1, podcastId: 1 },
+        name: "chunks_owner_podcast",
+        sparse: true,
+      },
+    ]),
     db.collection(MONGODB_COLLECTIONS.generatedAssets).createIndexes([
       {
         key: { episodeId: 1, generationType: 1, createdAt: -1 },
@@ -96,4 +124,76 @@ export function ensureDatabaseIndexes(db: Db): Promise<void> {
   state.dbName = db.databaseName;
 
   return initPromise;
+}
+
+export interface VectorSearchIndexStatus {
+  indexName: string;
+  collection: string;
+  exists: boolean;
+  queryable: boolean;
+  status: string;
+  dimensions: number;
+  similarity: string;
+}
+
+/**
+ * Inspects the Atlas Vector Search index status on `transcript_chunks`.
+ */
+export async function getAtlasVectorSearchIndexStatus(
+  db: Db,
+  indexName: string = VECTOR_SEARCH_CONFIG.defaultIndexName,
+  dimensions: number = VECTOR_SEARCH_CONFIG.dimensions
+): Promise<VectorSearchIndexStatus> {
+  const collection = db.collection(MONGODB_COLLECTIONS.transcriptChunks);
+  const indexes = await collection.listSearchIndexes(indexName).toArray();
+  const match = indexes[0] as
+    | { name?: string; status?: string; queryable?: boolean }
+    | undefined;
+
+  return {
+    indexName,
+    collection: MONGODB_COLLECTIONS.transcriptChunks,
+    exists: Boolean(match),
+    queryable: Boolean(match?.queryable),
+    status: match?.status ?? "MISSING",
+    dimensions,
+    similarity: VECTOR_SEARCH_CONFIG.similarityMetric,
+  };
+}
+
+/**
+ * Creates the MongoDB Atlas Vector Search index if it does not already exist.
+ * Safe to call repeatedly — returns current status when already created.
+ */
+export async function ensureAtlasVectorSearchIndex(
+  db: Db,
+  indexName: string = VECTOR_SEARCH_CONFIG.defaultIndexName,
+  dimensions: number = VECTOR_SEARCH_CONFIG.dimensions
+): Promise<{ created: boolean; status: VectorSearchIndexStatus }> {
+  const existing = await getAtlasVectorSearchIndexStatus(
+    db,
+    indexName,
+    dimensions
+  );
+  if (existing.exists) {
+    return { created: false, status: existing };
+  }
+
+  const collection = db.collection(MONGODB_COLLECTIONS.transcriptChunks);
+  // Ensure collection exists before creating a search index on MongoDB Atlas.
+  const cols = await db
+    .listCollections({ name: MONGODB_COLLECTIONS.transcriptChunks })
+    .toArray();
+  if (cols.length === 0) {
+    await db.createCollection(MONGODB_COLLECTIONS.transcriptChunks);
+  }
+
+  await collection.createSearchIndex({
+    name: indexName,
+    type: "vectorSearch",
+    definition: buildVectorSearchIndexDefinition(dimensions),
+  });
+
+  const status = await getAtlasVectorSearchIndexStatus(db, indexName, dimensions);
+  return { created: true, status };
 }

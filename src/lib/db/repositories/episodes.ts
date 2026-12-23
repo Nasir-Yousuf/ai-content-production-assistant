@@ -238,11 +238,17 @@ export async function updateEpisode(
     });
   }
 
-  // Keep denormalized podcastId synchronized on child transcripts and generated assets.
+  // Keep denormalized podcastId synchronized on child transcripts, chunks, and generated assets.
   if (newPodcastObjectId) {
     await Promise.all([
       database
         .collection<TranscriptDocument>(MONGODB_COLLECTIONS.transcripts)
+        .updateMany(
+          { episodeId: objectId },
+          { $set: { podcastId: newPodcastObjectId } }
+        ),
+      database
+        .collection(MONGODB_COLLECTIONS.transcriptChunks)
         .updateMany(
           { episodeId: objectId },
           { $set: { podcastId: newPodcastObjectId } }
@@ -265,6 +271,7 @@ export async function deleteEpisode(
 ): Promise<{
   deletedEpisodeId: string;
   deletedTranscripts: number;
+  deletedChunks: number;
   deletedAssets: number;
 }> {
   const database = await resolveDb(db);
@@ -282,9 +289,12 @@ export async function deleteEpisode(
     });
   }
 
-  const [assetsResult, transcriptsResult] = await Promise.all([
+  const [assetsResult, chunksResult, transcriptsResult] = await Promise.all([
     database
       .collection<GeneratedAssetDocument>(MONGODB_COLLECTIONS.generatedAssets)
+      .deleteMany({ episodeId: objectId }),
+    database
+      .collection(MONGODB_COLLECTIONS.transcriptChunks)
       .deleteMany({ episodeId: objectId }),
     database
       .collection<TranscriptDocument>(MONGODB_COLLECTIONS.transcripts)
@@ -296,6 +306,7 @@ export async function deleteEpisode(
   return {
     deletedEpisodeId: id,
     deletedTranscripts: transcriptsResult.deletedCount,
+    deletedChunks: chunksResult.deletedCount,
     deletedAssets: assetsResult.deletedCount,
   };
 }

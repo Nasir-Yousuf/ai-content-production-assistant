@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  Database,
   Eye,
   FileText,
   Loader2,
@@ -56,6 +57,37 @@ export function TranscriptsView({ mongoConfigured }: TranscriptsViewProps) {
   const [editing, setEditing] = useState<TranscriptDto | null>(null);
   const [editRawText, setEditRawText] = useState("");
   const [editFormat, setEditFormat] = useState<TranscriptSourceFormat>("txt");
+  const [indexingId, setIndexingId] = useState<string | null>(null);
+
+  const handleIndexTranscript = async (tr: TranscriptDto, force = false) => {
+    setIndexingId(tr.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/transcripts/${tr.id}/index`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ force }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(json?.error?.message ?? "Failed to index transcript.");
+        await loadLibrary();
+        return;
+      }
+      const result = json?.data;
+      setFeedback(
+        result?.status === "skipped"
+          ? `Transcript already indexed (${result.chunkCount} chunks, no changes detected).`
+          : `Indexed ${result.chunkCount} chunks (${result.embeddedChunks} newly embedded, ${result.reusedChunks} reused).`
+      );
+      await loadLibrary();
+    } catch {
+      setError("Network error while indexing transcript.");
+    } finally {
+      setIndexingId(null);
+    }
+  };
 
   const loadLibrary = useCallback(async () => {
     setLoading(true);
@@ -562,6 +594,21 @@ export function TranscriptsView({ mongoConfigured }: TranscriptsViewProps) {
                     {tr.speakerLabelsIncluded ? (
                       <Badge variant="neutral">Speakers</Badge>
                     ) : null}
+                    <Badge
+                      variant={
+                        tr.indexingStatus === "indexed"
+                          ? "success"
+                          : tr.indexingStatus === "failed"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {tr.indexingStatus === "indexed"
+                        ? `Indexed (${tr.chunkCount})`
+                        : tr.indexingStatus === "failed"
+                          ? "Index failed"
+                          : "Not indexed"}
+                    </Badge>
                   </div>
                   <p className="mt-1 text-xs text-foreground-subtle">
                     {tr.podcastTitle ? `${tr.podcastTitle} • ` : ""}
@@ -569,9 +616,41 @@ export function TranscriptsView({ mongoConfigured }: TranscriptsViewProps) {
                     {tr.originalFilename ? ` • ${tr.originalFilename}` : ""} •
                     Updated {new Date(tr.updatedAt).toLocaleDateString()}
                   </p>
+                  {tr.indexingError ? (
+                    <p className="mt-1 text-xs text-danger">
+                      Last index error: {tr.indexingError}
+                    </p>
+                  ) : null}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant={tr.indexingStatus === "indexed" ? "outline" : "primary"}
+                    size="sm"
+                    disabled={indexingId === tr.id}
+                    onClick={() =>
+                      handleIndexTranscript(
+                        tr,
+                        tr.indexingStatus === "indexed"
+                      )
+                    }
+                  >
+                    {indexingId === tr.id ? (
+                      <>
+                        <Loader2
+                          className="h-3.5 w-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                        Indexing...
+                      </>
+                    ) : (
+                      <>
+                        <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                        {tr.indexingStatus === "indexed" ? "Re-index" : "Index"}
+                      </>
+                    )}
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"

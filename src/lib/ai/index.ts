@@ -2,6 +2,16 @@ import "server-only";
 
 export { GEMINI_DEFAULTS } from "./config";
 export {
+  cosineSimilarity,
+  embedDocumentTexts,
+  embedSearchQuery,
+  getGeminiEmbeddingConfig,
+  l2Normalize,
+  type EmbeddingTaskType,
+  type EmbedTextOptions,
+  type GeminiEmbedModelsClient,
+} from "./embeddings";
+export {
   classifyGeminiError,
   createNotConfiguredError,
   GEMINI_SETUP_GUIDE,

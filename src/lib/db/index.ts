@@ -1,6 +1,10 @@
 import "server-only";
 
-export { MONGODB_COLLECTIONS, VECTOR_SEARCH_CONFIG } from "./collections";
+export {
+  buildVectorSearchIndexDefinition,
+  MONGODB_COLLECTIONS,
+  VECTOR_SEARCH_CONFIG,
+} from "./collections";
 export {
   classifyDatabaseError,
   createDatabaseNotConfiguredError,
@@ -9,7 +13,12 @@ export {
   scrubMongoSecrets,
   type DatabaseErrorCode,
 } from "./errors";
-export { ensureDatabaseIndexes } from "./indexes";
+export {
+  ensureAtlasVectorSearchIndex,
+  ensureDatabaseIndexes,
+  getAtlasVectorSearchIndexStatus,
+  type VectorSearchIndexStatus,
+} from "./indexes";
 export {
   parseObjectId,
   serializeEpisode,
@@ -23,8 +32,11 @@ export {
   type OverviewStatsDto,
   type PodcastDocument,
   type PodcastDto,
+  type SearchResultDto,
+  type TranscriptChunkDocument,
   type TranscriptDocument,
   type TranscriptDto,
+  type TranscriptIndexingStatus,
 } from "./models";
 export {
   getDatabase,
@@ -60,3 +72,8 @@ export {
   listGeneratedAssets,
 } from "./repositories/generated-assets";
 export { getOverviewStats } from "./repositories/overview";
+export {
+  listChunksByTranscriptId,
+  searchTranscriptChunksByVector,
+  type VectorSearchQueryOptions,
+} from "./repositories/chunks";

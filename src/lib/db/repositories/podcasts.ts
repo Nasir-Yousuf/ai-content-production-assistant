@@ -169,6 +169,7 @@ export async function deletePodcast(
   deletedPodcastId: string;
   deletedEpisodes: number;
   deletedTranscripts: number;
+  deletedChunks: number;
   deletedAssets: number;
 }> {
   const database = await resolveDb(db);
@@ -187,17 +188,21 @@ export async function deletePodcast(
   }
 
   // Cascade delete related records before deleting parent podcast.
-  const [assetsResult, transcriptsResult, episodesResult] = await Promise.all([
-    database
-      .collection<GeneratedAssetDocument>(MONGODB_COLLECTIONS.generatedAssets)
-      .deleteMany({ podcastId: objectId }),
-    database
-      .collection<TranscriptDocument>(MONGODB_COLLECTIONS.transcripts)
-      .deleteMany({ podcastId: objectId }),
-    database
-      .collection<EpisodeDocument>(MONGODB_COLLECTIONS.episodes)
-      .deleteMany({ podcastId: objectId }),
-  ]);
+  const [assetsResult, chunksResult, transcriptsResult, episodesResult] =
+    await Promise.all([
+      database
+        .collection<GeneratedAssetDocument>(MONGODB_COLLECTIONS.generatedAssets)
+        .deleteMany({ podcastId: objectId }),
+      database
+        .collection(MONGODB_COLLECTIONS.transcriptChunks)
+        .deleteMany({ podcastId: objectId }),
+      database
+        .collection<TranscriptDocument>(MONGODB_COLLECTIONS.transcripts)
+        .deleteMany({ podcastId: objectId }),
+      database
+        .collection<EpisodeDocument>(MONGODB_COLLECTIONS.episodes)
+        .deleteMany({ podcastId: objectId }),
+    ]);
 
   await podcastsCol.deleteOne({ _id: objectId });
 
@@ -205,6 +210,7 @@ export async function deletePodcast(
     deletedPodcastId: id,
     deletedEpisodes: episodesResult.deletedCount,
     deletedTranscripts: transcriptsResult.deletedCount,
+    deletedChunks: chunksResult.deletedCount,
     deletedAssets: assetsResult.deletedCount,
   };
 }

@@ -4,8 +4,18 @@ import { z } from "zod";
 
 const serverEnvSchema = z.object({
   GEMINI_API_KEY: z.string().trim().optional(),
-  GEMINI_MODEL: z.string().trim().min(1).default("gemini-2.5-flash"),
-  GEMINI_EMBEDDING_MODEL: z.string().trim().min(1).default("text-embedding-004"),
+  GEMINI_MODEL: z.string().trim().min(1).default("gemini-3.5-flash-lite"),
+  GEMINI_EMBEDDING_MODEL: z
+    .string()
+    .trim()
+    .min(1)
+    .default("gemini-embedding-001"),
+  GEMINI_EMBEDDING_DIMENSIONS: z.coerce
+    .number()
+    .int()
+    .min(128)
+    .max(3072)
+    .default(768),
   MONGODB_URI: z.string().trim().optional(),
   MONGODB_DB_NAME: z.string().trim().min(1).default("castcraft"),
   MONGODB_VECTOR_INDEX_NAME: z
@@ -35,6 +45,8 @@ export function getServerEnv(): ServerEnv {
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
     GEMINI_MODEL: process.env.GEMINI_MODEL || undefined,
     GEMINI_EMBEDDING_MODEL: process.env.GEMINI_EMBEDDING_MODEL || undefined,
+    GEMINI_EMBEDDING_DIMENSIONS:
+      process.env.GEMINI_EMBEDDING_DIMENSIONS || undefined,
     MONGODB_URI: process.env.MONGODB_URI || undefined,
     MONGODB_DB_NAME: process.env.MONGODB_DB_NAME || undefined,
     MONGODB_VECTOR_INDEX_NAME:
@@ -60,6 +72,7 @@ export interface IntegrationReadiness {
     configured: boolean;
     model: string;
     embeddingModel: string;
+    embeddingDimensions: number;
   };
   mongodb: {
     configured: boolean;
@@ -81,6 +94,7 @@ export function getIntegrationReadiness(): IntegrationReadiness {
       configured: Boolean(env.GEMINI_API_KEY),
       model: env.GEMINI_MODEL,
       embeddingModel: env.GEMINI_EMBEDDING_MODEL,
+      embeddingDimensions: env.GEMINI_EMBEDDING_DIMENSIONS,
     },
     mongodb: {
       configured: Boolean(env.MONGODB_URI),

@@ -20,17 +20,21 @@ export {
 } from "./podcast";
 
 export {
+  DEFAULT_CHUNK_OVERLAP_CHARS,
+  DEFAULT_CHUNK_SIZE_CHARS,
   SUPPORTED_TRANSCRIPT_EXTENSIONS,
   TRANSCRIPT_MAX_FILE_BYTES,
   TRANSCRIPT_MAX_STORED_CHARS,
   TRANSCRIPT_MIN_STORED_CHARS,
   createTranscriptSchema,
+  indexTranscriptOptionsSchema,
   transcriptChunkSchema,
   transcriptIngestionSchema,
   transcriptSearchSchema,
   transcriptSourceFormatSchema,
   updateTranscriptSchema,
   type CreateTranscriptInput,
+  type IndexTranscriptOptions,
   type TranscriptChunkInput,
   type TranscriptIngestionInput,
   type TranscriptSearchInput,

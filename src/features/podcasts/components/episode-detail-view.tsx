@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Database,
   FileText,
   Loader2,
   Pencil,
@@ -60,7 +61,41 @@ export function EpisodeDetailView({ episodeId }: EpisodeDetailViewProps) {
   const [sourceFormat, setSourceFormat] =
     useState<TranscriptSourceFormat>("txt");
   const [savingTranscript, setSavingTranscript] = useState(false);
+  const [indexingTranscript, setIndexingTranscript] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const handleIndexTranscript = async () => {
+    if (!transcript) return;
+    setIndexingTranscript(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/transcripts/${transcript.id}/index`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          force: transcript.indexingStatus === "indexed",
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(json?.error?.message ?? "Failed to index transcript.");
+        await fetchEpisode();
+        return;
+      }
+      const r = json?.data;
+      setFeedback(
+        r?.status === "skipped"
+          ? `Already indexed (${r.chunkCount} chunks).`
+          : `Indexed ${r.chunkCount} chunks for semantic search.`
+      );
+      await fetchEpisode();
+    } catch {
+      setError("Network error while indexing transcript.");
+    } finally {
+      setIndexingTranscript(false);
+    }
+  };
 
   const fetchEpisode = useCallback(async () => {
     setLoading(true);
@@ -448,6 +483,21 @@ export function EpisodeDetailView({ episodeId }: EpisodeDetailViewProps) {
                   {transcript.hasTimestamps ? (
                     <Badge variant="success">Timestamps preserved</Badge>
                   ) : null}
+                  <Badge
+                    variant={
+                      transcript.indexingStatus === "indexed"
+                        ? "success"
+                        : transcript.indexingStatus === "failed"
+                          ? "danger"
+                          : "warning"
+                    }
+                  >
+                    {transcript.indexingStatus === "indexed"
+                      ? `Indexed (${transcript.chunkCount} chunks)`
+                      : transcript.indexingStatus === "failed"
+                        ? "Index failed"
+                        : "Not indexed"}
+                  </Badge>
                 </>
               ) : null}
             </div>
@@ -456,6 +506,36 @@ export function EpisodeDetailView({ episodeId }: EpisodeDetailViewProps) {
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {transcript ? (
+              <Button
+                type="button"
+                variant={
+                  transcript.indexingStatus === "indexed"
+                    ? "outline"
+                    : "primary"
+                }
+                size="sm"
+                disabled={indexingTranscript}
+                onClick={handleIndexTranscript}
+              >
+                {indexingTranscript ? (
+                  <>
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                    Indexing...
+                  </>
+                ) : (
+                  <>
+                    <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                    {transcript.indexingStatus === "indexed"
+                      ? "Re-index"
+                      : "Index for Search"}
+                  </>
+                )}
+              </Button>
+            ) : null}
             <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-foreground hover:bg-surface-muted">
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               Upload File

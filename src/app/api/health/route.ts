@@ -11,12 +11,13 @@ export async function GET() {
 
   return NextResponse.json({
     status: "ok",
-    phase: 3,
+    phase: 4,
     services: {
       gemini: {
         configured: readiness.gemini.configured,
         model: readiness.gemini.model,
         embeddingModel: readiness.gemini.embeddingModel,
+        embeddingDimensions: readiness.gemini.embeddingDimensions,
       },
       mongodb: {
         configured: readiness.mongodb.configured,

@@ -178,6 +178,7 @@ export async function upsertTranscript(
   let created = false;
 
   if (existing) {
+    const textChanged = existing.rawText !== input.rawText;
     const $set: Record<string, unknown> = {
       podcastId: episode.podcastId,
       sourceFormat: input.sourceFormat,
@@ -187,13 +188,21 @@ export async function upsertTranscript(
       speakerLabelsIncluded: analysis.speakerLabelsIncluded,
       wordCount: analysis.wordCount,
       charCount: analysis.charCount,
+      ...(textChanged ? { indexingStatus: "pending" } : {}),
       updatedAt: now,
     };
     const updateOps: Record<string, unknown> = { $set };
-    if (input.originalFilename) {
-      $set.originalFilename = input.originalFilename;
+    const $unset: Record<string, ""> = {};
+    if (!input.originalFilename) {
+      $unset.originalFilename = "";
     } else {
-      updateOps.$unset = { originalFilename: "" };
+      $set.originalFilename = input.originalFilename;
+    }
+    if (textChanged) {
+      $unset.indexingError = "";
+    }
+    if (Object.keys($unset).length > 0) {
+      updateOps.$unset = $unset;
     }
 
     const updated = await transcriptsCol.findOneAndUpdate(
@@ -273,6 +282,7 @@ export async function updateTranscript(
   const nextText = input.rawText ?? existing.rawText;
   const analysis = analyzeTranscriptText(nextText, nextFormat);
 
+  const textChanged = nextText !== existing.rawText;
   const $set: Record<string, unknown> = {
     sourceFormat: nextFormat,
     rawText: nextText,
@@ -280,9 +290,13 @@ export async function updateTranscript(
     speakerLabelsIncluded: analysis.speakerLabelsIncluded,
     wordCount: analysis.wordCount,
     charCount: analysis.charCount,
+    ...(textChanged ? { indexingStatus: "pending" } : {}),
     updatedAt: new Date(),
   };
   const $unset: Record<string, ""> = {};
+  if (textChanged) {
+    $unset.indexingError = "";
+  }
 
   if (input.language !== undefined) {
     $set.language = input.language;
@@ -336,13 +350,18 @@ export async function deleteTranscript(
     });
   }
 
-  await transcriptsCol.deleteOne({ _id: objectId });
+  await Promise.all([
+    transcriptsCol.deleteOne({ _id: objectId }),
+    database
+      .collection(MONGODB_COLLECTIONS.transcriptChunks)
+      .deleteMany({ transcriptId: objectId }),
+  ]);
 
-  // Revert episode status from "transcribed" -> "draft" (preserve "indexed"/"published").
+  // Revert episode status from "transcribed" or "indexed" -> "draft" (preserve "published").
   await database
     .collection<EpisodeDocument>(MONGODB_COLLECTIONS.episodes)
     .updateOne(
-      { _id: existing.episodeId, status: "transcribed" },
+      { _id: existing.episodeId, status: { $in: ["transcribed", "indexed"] } },
       { $set: { status: "draft", updatedAt: new Date() } }
     );
 

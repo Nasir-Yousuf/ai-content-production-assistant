@@ -7,6 +7,7 @@ import {
   FileText,
   LayoutDashboard,
   Mic,
+  Search,
   Settings,
   Sparkles,
   X,
@@ -25,6 +26,7 @@ const ICON_MAP: Record<NavIconName, LucideIcon> = {
   mic: Mic,
   sparkles: Sparkles,
   "file-text": FileText,
+  search: Search,
   settings: Settings,
 };
 
@@ -117,12 +119,12 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         <div className="rounded-lg border border-border bg-surface-muted/70 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-foreground">
-              Data Persistence
+              Vector Search
             </span>
-            <Badge variant="accent">Phase 3</Badge>
+            <Badge variant="accent">Phase 4</Badge>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-foreground-muted">
-            Gemini generation and MongoDB Atlas CRUD models are implemented server-side.
+            Gemini embeddings and MongoDB Atlas Vector Search are enabled.
           </p>
           <Link
             href="/settings"
