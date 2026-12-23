@@ -223,7 +223,13 @@ async function embedBatchWithRetry(
         throw classified;
       }
 
-      const delay = Math.min(params.baseRetryDelayMs * 2 ** attempt, 6_000);
+      const jitter = Math.floor(
+        Math.random() * Math.max(1, params.baseRetryDelayMs * 0.25)
+      );
+      const delay = Math.min(
+        params.baseRetryDelayMs * 2 ** attempt + jitter,
+        6_000
+      );
       await new Promise<void>((resolve) => setTimeout(resolve, delay));
     } finally {
       clearTimeout(timer);

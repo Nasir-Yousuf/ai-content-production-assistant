@@ -9,6 +9,7 @@ import { createDatabaseNotConfiguredError, isMongoConfigured } from "@/lib/db";
 import { databaseErrorResponse, readBoundedJson, validateWithZod } from "@/lib/http/api-helpers";
 import { runRagQuery, runRagQueryStream } from "@/lib/rag/service";
 import { ragQueryRequestSchema, type RagStreamEvent } from "@/lib/validation";
+import { recordAiEvent } from "@/lib/observability/metrics";
 
 function getClientIdentifier(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -20,6 +21,7 @@ function getClientIdentifier(request: Request): string {
 }
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   const rateLimit = generateApiRateLimiter.check(
     `ask:${getClientIdentifier(request)}`
   );
@@ -80,6 +82,25 @@ export async function POST(request: Request) {
           for await (const event of runRagQueryStream(input, {
             signal: request.signal,
           })) {
+            if (event.type === "done") {
+              recordAiEvent({
+                operation: "rag",
+                status: "ok",
+                latencyMs: Date.now() - startedAt,
+                model: event.model,
+                promptTokens: event.usage?.promptTokens,
+                candidatesTokens: event.usage?.candidatesTokens,
+                totalTokens: event.usage?.totalTokens,
+              });
+            } else if (event.type === "error") {
+              recordAiEvent({
+                operation: "rag",
+                status: "error",
+                latencyMs: Date.now() - startedAt,
+                errorCode: event.code,
+                errorCategory: "retrieval",
+              });
+            }
             send(event);
           }
         } catch (error) {

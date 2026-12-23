@@ -70,6 +70,7 @@ const PHASE_CHECKLIST = [
   { label: "Gemini embeddings & Atlas Vector Search semantic search", done: true },
   { label: "Grounded RAG transcript Q&A chat with citations", done: true },
   { label: "Controlled Gemini function calling & secure tool execution", done: true },
+  { label: "Evaluation suite, observability telemetry & /monitoring view", done: true },
   { label: "Authentication & multi-user workspace isolation", done: false },
 ] as const;
 
@@ -100,7 +101,7 @@ export function OverviewDashboard({ readiness }: OverviewDashboardProps) {
     <div className="space-y-8">
       <PageHeader
         title="Overview"
-        badge={<Badge variant="accent">Phase 6 Active</Badge>}
+        badge={<Badge variant="accent">Phase 7 Active</Badge>}
         description="Transform podcast transcripts into summaries, YouTube packaging, social captions, quotes, clip ideas, and searchable episode knowledge."
         actions={
           <>

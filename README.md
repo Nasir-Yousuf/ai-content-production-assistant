@@ -75,7 +75,8 @@ CastCraft can create the index programmatically via **Create Index** on `/search
 
 ```bash
 npm run dev        # Start local development server
-npm test           # Run all automated tests (generation, CRUD, chunking, embeddings, search)
+npm test           # Run all automated tests (generation, CRUD, chunking, embeddings, RAG, tools, API)
+npm run eval       # Run repeatable offline AI evaluation suite -> evals/latest-report.json
 npx tsc --noEmit   # TypeScript type check
 npm run lint       # ESLint check
 npm run build      # Production build
@@ -91,6 +92,7 @@ npm run build      # Production build
 - **Phase 4 — Embeddings & Vector Search:** Sentence/segment-boundary chunking with overlap, deterministic chunk IDs, `gemini-embedding-001` (`768` dims, explicit L2 normalization), duplicate prevention via SHA-256 hashing, chunk embedding reuse, safe replace-after-embed recovery, Atlas `$vectorSearch` retrieval with podcast/episode pre-filters, and `/search` UI.
 - **Phase 5 — Grounded RAG Assistant:** Conversational `/ask` chat UI and `POST /api/ask` NDJSON streaming endpoint, follow-up query rewriting, Jaccard overlap deduplication, context & history token budgeting, inline `[1]..[N]` citations with clickable source excerpts, insufficient-evidence refusal without hallucination, and prompt-injection tag sanitization.
 - **Phase 6 — Controlled Function Calling:** `POST /api/assistant` and Auto Tools mode on `/ask` with 4 strictly allowlisted read-only tools (`searchEpisodes`, `getEpisodeDetails`, `searchTranscript`, `getTranscriptExcerpt`), Zod argument validation, server-side ownership/scope guards, iteration & tool-call caps, secret scrubbing, and live tool trace badges.
+- **Phase 7 — Evaluation & Observability:** Repeatable offline evaluation harness (`npm run eval`), synthetic dataset covering all 9 AI/security dimensions, opt-in LLM-as-a-Judge helper (`EVAL_LIVE_GEMINI=true`), privacy-safe in-memory telemetry (latency, error categories, tokens, estimated USD cost), API route tests, and `/monitoring` developer dashboard.
 
 ---
 

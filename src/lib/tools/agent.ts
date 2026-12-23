@@ -23,6 +23,7 @@ import {
   DEFAULT_TOOL_ALLOWLIST,
   type ToolExecutionContext,
 } from "@/lib/tools/auth";
+import { recordAiEvent } from "@/lib/observability/metrics";
 import { getGeminiToolDeclarations } from "@/lib/tools/definitions";
 import { executeApprovedToolCall } from "@/lib/tools/executor";
 import {
@@ -332,6 +333,15 @@ export async function* runAssistantStream(
           fallbackId
         );
         toolTrace.push(outcome.trace);
+        recordAiEvent({
+          operation: "tool",
+          toolName: outcome.toolName,
+          status: outcome.trace.status === "ok" ? "ok" : "error",
+          latencyMs: outcome.trace.durationMs,
+          ...(outcome.trace.errorCode
+            ? { errorCode: outcome.trace.errorCode, errorCategory: "tool" }
+            : {}),
+        });
         if (outcome.sources.length > 0) {
           sources = deduplicateSources(sources, outcome.sources);
         }

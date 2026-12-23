@@ -27,6 +27,10 @@ function resolveCandidate(basePath) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier === "next/server") {
+    return nextResolve("next/server.js", context);
+  }
+
   if (specifier.startsWith("@/")) {
     const mapped = resolveCandidate(path.join(SRC_ROOT, specifier.slice(2)));
     if (mapped) return { url: mapped, shortCircuit: true };

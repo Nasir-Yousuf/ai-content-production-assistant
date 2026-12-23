@@ -5,6 +5,7 @@ export type NavIconName =
   | "file-text"
   | "search"
   | "message-square-text"
+  | "activity"
   | "settings";
 
 export interface NavigationItem {
@@ -50,6 +51,12 @@ export const PRIMARY_NAV_ITEMS: readonly NavigationItem[] = [
     href: "/ask",
     description: "Grounded Q&A assistant across saved episodes",
     icon: "message-square-text",
+  },
+  {
+    label: "Monitoring",
+    href: "/monitoring",
+    description: "Latency, errors, tokens, and evaluation results",
+    icon: "activity",
   },
   {
     label: "Settings",

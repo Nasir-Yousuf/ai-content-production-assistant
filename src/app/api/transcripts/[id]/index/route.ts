@@ -2,12 +2,14 @@ import { classifyGeminiError, GeminiServiceError } from "@/lib/ai/errors";
 import { databaseErrorResponse, jsonOk, validateWithZod } from "@/lib/http/api-helpers";
 import { indexTranscript } from "@/lib/embeddings/pipeline";
 import { indexTranscriptOptionsSchema } from "@/lib/validation";
+import { recordAiEvent } from "@/lib/observability/metrics";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
 export async function POST(request: Request, context: RouteContext) {
+  const startedAt = Date.now();
   try {
     const { id } = await context.params;
     const rawText = await request.text();
@@ -21,8 +23,22 @@ export async function POST(request: Request, context: RouteContext) {
       embedOptions: { signal: request.signal },
     });
 
+    recordAiEvent({
+      operation: "embed",
+      status: "ok",
+      latencyMs: Date.now() - startedAt,
+      model: result.embeddingModel,
+    });
+
     return jsonOk(result, 200);
   } catch (error) {
+    recordAiEvent({
+      operation: "embed",
+      status: "error",
+      latencyMs: Date.now() - startedAt,
+      errorCode: error instanceof GeminiServiceError ? error.code : "EMBED_ERROR",
+      errorCategory: "embedding",
+    });
     if (error instanceof GeminiServiceError) {
       return Response.json(
         { error: error.toPublicPayload() },

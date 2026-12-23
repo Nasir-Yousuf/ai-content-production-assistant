@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   AudioLines,
   FileText,
   LayoutDashboard,
@@ -29,6 +30,7 @@ const ICON_MAP: Record<NavIconName, LucideIcon> = {
   "file-text": FileText,
   search: Search,
   "message-square-text": MessageSquareText,
+  activity: Activity,
   settings: Settings,
 };
 
@@ -121,12 +123,12 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         <div className="rounded-lg border border-border bg-surface-muted/70 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-foreground">
-              Tool Calling
+              Evals &amp; Observability
             </span>
-            <Badge variant="accent">Phase 6</Badge>
+            <Badge variant="accent">Phase 7</Badge>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-foreground-muted">
-            Controlled Gemini function calling with Zod guards is active.
+            Latency, token cost estimates, and offline eval suite are active.
           </p>
           <Link
             href="/settings"

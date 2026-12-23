@@ -14,6 +14,7 @@ import {
   transcriptGenerationRequestSchema,
   type GenerationStreamEvent,
 } from "@/lib/validation";
+import { recordAiEvent } from "@/lib/observability/metrics";
 
 function getClientIdentifier(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -88,6 +89,7 @@ async function readJsonBodyWithLimit(request: Request): Promise<unknown> {
 }
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) {
     return errorResponse(
@@ -161,11 +163,37 @@ export async function POST(request: Request) {
           for await (const event of streamStructuredContent(input, {
             signal: request.signal,
           })) {
+            if (event.type === "result") {
+              recordAiEvent({
+                operation: "generate",
+                status: "ok",
+                latencyMs: Date.now() - startedAt,
+                model: event.model,
+                promptTokens: event.usage?.promptTokens,
+                candidatesTokens: event.usage?.candidatesTokens,
+                totalTokens: event.usage?.totalTokens,
+              });
+            } else if (event.type === "error") {
+              recordAiEvent({
+                operation: "generate",
+                status: "error",
+                latencyMs: Date.now() - startedAt,
+                errorCode: event.code,
+                errorCategory: "generation",
+              });
+            }
             sendEvent(event);
           }
         } catch (error) {
           const classified = classifyGeminiError(error, {
             externalAborted: request.signal.aborted,
+          });
+          recordAiEvent({
+            operation: "generate",
+            status: "error",
+            latencyMs: Date.now() - startedAt,
+            errorCode: classified.code,
+            errorCategory: "generation",
           });
           sendEvent({
             type: "error",
@@ -202,6 +230,15 @@ export async function POST(request: Request) {
     const result = await generateStructuredContent(parsed.data, {
       signal: request.signal,
     });
+    recordAiEvent({
+      operation: "generate",
+      status: "ok",
+      latencyMs: Date.now() - startedAt,
+      model: result.model,
+      promptTokens: result.usage?.promptTokens,
+      candidatesTokens: result.usage?.candidatesTokens,
+      totalTokens: result.usage?.totalTokens,
+    });
     return NextResponse.json(result, {
       status: 200,
       headers: {
@@ -210,8 +247,16 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    return errorResponse(
-      classifyGeminiError(error, { externalAborted: request.signal.aborted })
-    );
+    const classified = classifyGeminiError(error, {
+      externalAborted: request.signal.aborted,
+    });
+    recordAiEvent({
+      operation: "generate",
+      status: "error",
+      latencyMs: Date.now() - startedAt,
+      errorCode: classified.code,
+      errorCategory: "generation",
+    });
+    return errorResponse(classified);
   }
 }
