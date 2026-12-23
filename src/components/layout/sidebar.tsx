@@ -6,6 +6,7 @@ import {
   AudioLines,
   FileText,
   LayoutDashboard,
+  MessageSquareText,
   Mic,
   Search,
   Settings,
@@ -27,6 +28,7 @@ const ICON_MAP: Record<NavIconName, LucideIcon> = {
   sparkles: Sparkles,
   "file-text": FileText,
   search: Search,
+  "message-square-text": MessageSquareText,
   settings: Settings,
 };
 
@@ -119,12 +121,12 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
         <div className="rounded-lg border border-border bg-surface-muted/70 p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-foreground">
-              Vector Search
+              Grounded RAG
             </span>
-            <Badge variant="accent">Phase 4</Badge>
+            <Badge variant="accent">Phase 5</Badge>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-foreground-muted">
-            Gemini embeddings and MongoDB Atlas Vector Search are enabled.
+            Transcript Q&amp;A assistant with inline citations and streaming is active.
           </p>
           <Link
             href="/settings"

@@ -89,6 +89,7 @@ npm run build      # Production build
 - **Phase 2 — Gemini Generation:** Server-only `@google/genai` service, grounded anti-hallucination prompts, structured JSON output validated by Zod, NDJSON streaming, retries, timeouts, rate limiting.
 - **Phase 3 — MongoDB Atlas Persistence:** Full CRUD for podcasts, episodes, transcripts (`.txt`, `.srt`, `.vtt`, `.json` paste + upload up to 2 MB), and saved generated assets with cascading deletes and status transitions.
 - **Phase 4 — Embeddings & Vector Search:** Sentence/segment-boundary chunking with overlap, deterministic chunk IDs, `gemini-embedding-001` (`768` dims, explicit L2 normalization), duplicate prevention via SHA-256 hashing, chunk embedding reuse, safe replace-after-embed recovery, Atlas `$vectorSearch` retrieval with podcast/episode pre-filters, and `/search` UI.
+- **Phase 5 — Grounded RAG Assistant:** Conversational `/ask` chat UI and `POST /api/ask` NDJSON streaming endpoint, follow-up query rewriting, Jaccard overlap deduplication, context & history token budgeting, inline `[1]..[N]` citations with clickable source excerpts, insufficient-evidence refusal without hallucination, and prompt-injection tag sanitization.
 
 ---
 

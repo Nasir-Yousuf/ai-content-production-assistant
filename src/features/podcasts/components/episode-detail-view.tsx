@@ -365,6 +365,12 @@ export function EpisodeDetailView({ episodeId }: EpisodeDetailViewProps) {
         actions={
           <>
             <ButtonLink
+              href={`/ask?episodeId=${episode.id}`}
+              variant="outline"
+            >
+              Ask AI
+            </ButtonLink>
+            <ButtonLink
               href={`/generate?episodeId=${episode.id}`}
               variant="primary"
             >

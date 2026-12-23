@@ -68,6 +68,7 @@ const PHASE_CHECKLIST = [
   { label: "Structured Gemini generation, prompts & streaming API", done: true },
   { label: "MongoDB Atlas CRUD for podcasts, episodes, transcripts & assets", done: true },
   { label: "Gemini embeddings & Atlas Vector Search semantic search", done: true },
+  { label: "Grounded RAG transcript Q&A chat with citations", done: true },
   { label: "Authentication & multi-user workspace isolation", done: false },
 ] as const;
 
@@ -98,7 +99,7 @@ export function OverviewDashboard({ readiness }: OverviewDashboardProps) {
     <div className="space-y-8">
       <PageHeader
         title="Overview"
-        badge={<Badge variant="accent">Phase 4 Active</Badge>}
+        badge={<Badge variant="accent">Phase 5 Active</Badge>}
         description="Transform podcast transcripts into summaries, YouTube packaging, social captions, quotes, clip ideas, and searchable episode knowledge."
         actions={
           <>

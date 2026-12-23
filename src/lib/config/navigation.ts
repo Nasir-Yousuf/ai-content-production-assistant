@@ -4,6 +4,7 @@ export type NavIconName =
   | "sparkles"
   | "file-text"
   | "search"
+  | "message-square-text"
   | "settings";
 
 export interface NavigationItem {
@@ -43,6 +44,12 @@ export const PRIMARY_NAV_ITEMS: readonly NavigationItem[] = [
     href: "/search",
     description: "Search across transcripts with vector embeddings",
     icon: "search",
+  },
+  {
+    label: "Ask AI",
+    href: "/ask",
+    description: "Grounded Q&A assistant across saved episodes",
+    icon: "message-square-text",
   },
   {
     label: "Settings",
